@@ -1,13 +1,7 @@
 description: 项目、笔记，还有日常。
-focus_updated: '2026-11-21'
+focus_updated: '2026-12-01'
 # Public topic summaries curated from recent conversations; no chat text or links.
 recent_focus:
-  - id: 7325d7c4-785d-4048-bef6-6edcdc53e21b
-    title: STM32 无人机
-    description: 完成飞控 PCB 设计并下单，准备焊接测试，同时研究无线通信、电机驱动和传感器。
-    tags:
-      - 嵌入式开发
-    order: 1
   - id: 1010e82d-3541-479d-a025-7135fcb84de9
     title: 电子硬件与工业自动化
     description: 深入学习 PCB 设计、元器件选型、PLC 编程及机器人控制，提升独立完成工程项目的能力。
@@ -18,6 +12,11 @@ recent_focus:
     description: 逐渐掌握科学训练方法，目前对身材基本满意，接下来重点是适度增肌和改善体态。
     tags: []
     order: 3
+  - id: 7f63950e-8845-4bd9-b551-a572f03ed4c0
+    title: 寻找方向
+    description: .
+    tags: []
+    order: 4
 topics:
   - name: 电气控制
     category: 电气控制技术
