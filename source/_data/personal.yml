@@ -2,11 +2,6 @@ description: 项目、笔记，还有日常。
 focus_updated: '2026-12-01'
 # Public topic summaries curated from recent conversations; no chat text or links.
 recent_focus:
-  - id: 1010e82d-3541-479d-a025-7135fcb84de9
-    title: 电子硬件与工业自动化
-    description: 深入学习 PCB 设计、元器件选型、PLC 编程及机器人控制，提升独立完成工程项目的能力。
-    tags: []
-    order: 2
   - id: a9ab5a61-d523-4caf-91d8-7a2bb52928b1
     title: 健身与身体管理
     description: 逐渐掌握科学训练方法，目前对身材基本满意，接下来重点是适度增肌和改善体态。
@@ -17,6 +12,11 @@ recent_focus:
     description: .
     tags: []
     order: 4
+  - id: 0d07516d-a5eb-41ec-9db8-764258bf4bad
+    title: 保持创造
+    description: .
+    tags: []
+    order: 5
 topics:
   - name: 电气控制
     category: 电气控制技术
