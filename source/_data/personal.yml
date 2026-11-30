@@ -2,11 +2,6 @@ description: 项目、笔记，还有日常。
 focus_updated: '2026-12-01'
 # Public topic summaries curated from recent conversations; no chat text or links.
 recent_focus:
-  - id: a9ab5a61-d523-4caf-91d8-7a2bb52928b1
-    title: 健身与身体管理
-    description: 逐渐掌握科学训练方法，目前对身材基本满意，接下来重点是适度增肌和改善体态。
-    tags: []
-    order: 3
   - id: 7f63950e-8845-4bd9-b551-a572f03ed4c0
     title: 寻找方向
     description: .
@@ -17,6 +12,11 @@ recent_focus:
     description: .
     tags: []
     order: 5
+  - id: d39a8ca0-1681-425b-9e2f-22254aa17ef8
+    title: 善待自己
+    description: .
+    tags: []
+    order: 6
 topics:
   - name: 电气控制
     category: 电气控制技术
