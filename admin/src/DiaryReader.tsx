@@ -147,9 +147,6 @@ export function DiaryReader({ initialToken }: { initialToken: string | null }) {
               进入阅读
             </button>
           </form>
-          <p className="diary-muted">
-            日记主人可以在后台查看阅读记录，包括大致地区和设备。
-          </p>
         </section>
       ) : (
         <>
