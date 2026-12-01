@@ -9,6 +9,7 @@ import {
   LIFECYCLE_PATH,
   readContent,
   serializeContent,
+  sectionOf,
   validateContent,
 } from "../shared/content";
 import { Env, Publication, HttpError, now } from "./types";
@@ -88,6 +89,13 @@ async function retryRun(env: Env, run: any) {
     : "rerun-failed-jobs";
   await gh(env, `/actions/runs/${run.id}/${action}`, "POST");
 }
+function requirePublishable(content: Content) {
+  if (content.kind === "post" && (content.section === "diary" ||
+      content.base?.path.match(/^source\/_posts\/(?:diary|日记)\//) ||
+      sectionOf({ categories: content.categories }) === "diary"))
+    throw new HttpError(409, "日记已迁入私密日记工作台。");
+}
+
 export async function createPublication(
   env: Env,
   id: string,
@@ -105,6 +113,7 @@ export async function createPublication(
   if (!draft || draft.version !== version)
     throw new HttpError(409, "草稿已更新，请预览最新版本后发布。");
   const content = JSON.parse(draft.payload) as Content;
+  requirePublishable(content);
   if (content.kind === "home" && !content.scope)
     throw new HttpError(
       409,
@@ -317,6 +326,8 @@ async function complete(env: Env, job: Publication, ref = "main") {
 }
 export async function advance(env: Env, job: Publication) {
   const content = JSON.parse(job.payload) as Content;
+  if ((!job.action || job.action === "publish") && ["queued", "checking"].includes(job.status))
+    requirePublishable(content);
   if (job.status === "queued") {
     const ref = await gh(env, "/git/ref/heads/main");
     const base = ref.object.sha;

@@ -4,4 +4,6 @@ dist/
 .dev.vars*
 .worker-test/
 .local-seed.sql
+.diary-migration.sql
+.diary-migration-media-*
 *.local

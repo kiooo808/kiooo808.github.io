@@ -227,7 +227,7 @@ export function ManagePanel({
                     ? await send("/manage/new", { scope: filter })
                     : await send("/drafts", {
                         payload: newArticle(
-                          (["blog", "knowledge", "diary"].includes(filter)
+                          (["blog", "knowledge"].includes(filter)
                             ? filter
                             : "blog") as Section,
                         ),

@@ -11,7 +11,7 @@ export async function hash(value: string) {
     new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value))),
   );
 }
-function cookie(request: Request, name: string) {
+export function cookie(request: Request, name: string) {
   return request.headers
     .get("Cookie")
     ?.split(";")
@@ -48,6 +48,14 @@ export async function requireUser(request: Request, env: Env) {
       .first())
   )
     throw new HttpError(401, "请先登录。");
+}
+export async function isOwner(request: Request, env: Env) {
+  try {
+    await requireUser(request, env);
+    return true;
+  } catch {
+    return false;
+  }
 }
 export function sameOrigin(request: Request, env: Env) {
   const origin = request.headers.get("Origin");

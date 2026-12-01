@@ -18,6 +18,8 @@ const MarkdownEditor = lazy(() =>
 );
 import { ManagePanel } from "./ManagePanel";
 import { Preview } from "./Preview";
+import { PrivateDiaryPanel } from "./PrivateDiaryPanel";
+import { DiaryReader, takeInviteFromAddress } from "./DiaryReader";
 import "./style.css";
 // Compress still photos before sending them to the media API. Keep the original
 // whenever decoding fails, the browser lacks WebP support, or output is larger.
@@ -81,6 +83,7 @@ function App() {
     [filter, setFilter] = useState("all"),
     [selected, setSelected] = useState<Draft | null>(null),
     [inspect, setInspect] = useState<Content>();
+  const [diaryDirty, setDiaryDirty] = useState(false);
   const [dark, setDark] = useState(
     () => localStorage.getItem("studio-theme") === "dark",
   );
@@ -210,6 +213,11 @@ function App() {
               key={key}
               className={filter === key ? "current" : ""}
               onClick={() => {
+                if (key === "diary" && filter === "diary") return;
+                if (diaryDirty) {
+                  setError("请先保存日记或关闭日记编辑。");
+                  return;
+                }
                 try {
                   if (selected && pending(selected.id)) {
                     setError("本机还有未同步修改，请先保存，再切换分区。");
@@ -237,6 +245,10 @@ function App() {
           </button>
           <button
             onClick={async () => {
+              if (diaryDirty) {
+                setError("请先保存日记或关闭日记编辑。");
+                return;
+              }
               try {
                 await signOut();
                 setUser(null);
@@ -306,6 +318,8 @@ function App() {
               void refresh();
             }}
           />
+        ) : filter === "diary" ? (
+          <PrivateDiaryPanel onDirty={setDiaryDirty} />
         ) : isJobs ? (
           <section className="jobs">
             <div className="section-heading">
@@ -691,11 +705,13 @@ function EditorPane({
                     edit({ ...value, section: e.target.value as Section })
                   }
                 >
-                  {Object.entries(labels).map(([k, n]) => (
-                    <option value={k} key={k}>
-                      {n}
-                    </option>
-                  ))}
+                  {Object.entries(labels)
+                    .filter(([section]) => section !== "diary" || value.section === "diary")
+                    .map(([k, n]) => (
+                      <option value={k} key={k}>
+                        {n}
+                      </option>
+                    ))}
                 </select>
               </label>
               <label>
@@ -1075,4 +1091,11 @@ function SeparatedInput({
     />
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const pathname = window.location.pathname;
+createRoot(document.getElementById("root")!).render(
+  pathname === "/diary" || pathname.startsWith("/diary/") ? (
+    <DiaryReader initialToken={takeInviteFromAddress()} />
+  ) : (
+    <App />
+  ),
+);

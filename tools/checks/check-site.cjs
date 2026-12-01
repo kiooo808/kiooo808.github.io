@@ -38,6 +38,12 @@ for (const file of pages) {
     links++;
   }
 }
+const diaryPortal = read('diary/index.html');
+assert(diaryPortal.includes('https://myblog-studio.myblog-studio.workers.dev/diary'), 'private diary portal must send codes to the Worker');
+assert(!diaryPortal.includes('class="space-post-row"'), 'private diary portal must not list public posts');
+for (const file of ['categories/日记/index.html', 'tags/日记/index.html', 'images/uploads/0e3ea377-05a1-40b5-be5d-d983fca6d579.jpg']) {
+  assert(!fs.existsSync(path.join(root, file)), 'retired diary output still exists: ' + file);
+}
 const home = read('index.html');
 assert((home.match(/class="space-post-row"/g) || []).length <= 4, 'homepage must show at most four recent records');
 for (const file of pages) {

@@ -12,39 +12,8 @@ import {
 import { readAll, readFile, canonicalUrls, legacyUrl } from "./github";
 import { management } from "./management";
 import { createPublication, processQueue } from "./publish";
-async function limitedBody(request: Request, limit: number) {
-  if (Number(request.headers.get("Content-Length")) > limit)
-    throw new HttpError(413, "内容或附件过大。");
-  const reader = request.body?.getReader();
-  if (!reader) return new Uint8Array();
-  let size = 0;
-  const chunks: Uint8Array[] = [];
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      throw new HttpError(413, "内容或附件超过大小限制。");
-    }
-    chunks.push(value);
-  }
-  const result = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return result;
-}
-async function body(request: Request) {
-  const text = new TextDecoder().decode(await limitedBody(request, 2_000_000));
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new HttpError(400, "请求格式不正确。");
-  }
-}
+import { diaryManagement, diaryManagementPath, diaryShare } from "./diary";
+import { jsonBody as body, limitedBody } from "./request-body";
 function validDraft(payload: any): asserts payload is Content {
   if (
     !payload ||
@@ -113,7 +82,12 @@ export async function api(request: Request, env: Env, ctx: ExecutionContext) {
       site: env.SITE_URL,
     });
   if (path.startsWith("/api/auth/")) return authRoute(request, env, url);
+  if (path.startsWith("/api/diary-share/")) return diaryShare(request, env, url);
   await requireUser(request, env);
+  if (diaryManagementPath(path)) {
+    if (method !== "GET") sameOrigin(request, env);
+    return diaryManagement(request, env, url);
+  }
   if (!["GET", "HEAD"].includes(method)) sameOrigin(request, env);
   if (path.startsWith("/api/manage")) {
     if (Number(request.headers.get("Content-Length")) > 2000000)
@@ -421,12 +395,18 @@ export default {
         return await api(request, env, ctx);
       const response = await env.ASSETS.fetch(request);
       const headers = new Headers(response.headers);
+      const pathname = new URL(request.url).pathname;
+      const diaryPage = pathname === "/diary" || pathname.startsWith("/diary/");
+      if (diaryPage) {
+        headers.set("Cache-Control", "private, no-store");
+        headers.set("X-Robots-Tag", "noindex, nofollow");
+      }
       headers.set("Referrer-Policy", "no-referrer");
       headers.set("X-Content-Type-Options", "nosniff");
       headers.set("X-Frame-Options", "DENY");
       headers.set(
         "Content-Security-Policy",
-        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+        `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:${diaryPage ? "" : " https:"}; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
       );
       return new Response(response.body, { status: response.status, headers });
     } catch (error) {

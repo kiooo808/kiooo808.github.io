@@ -1,7 +1,25 @@
 <div class="personal-site site-hub">
-  <h1 class="sr-only"><%= page.title %></h1>
-  <p class="space-intro"><%= page.section === 'diary' ? '学习之外，也记录日常。按时间回看那些平凡而具体的片段。' : '项目实践、使用心得与个人思考。写下来，让经历成为可以再次出发的地方。' %></p>
-  <nav class="space-subnav" aria-label="更多阅读方式"><a href="<%= url_for('/archives/') %>">全部归档</a><a href="<%= url_for('/categories/') %>">分类</a><a href="<%= url_for('/tags/') %>">标签</a><a href="<%= url_for(page.section === 'diary' ? '/blog/' : '/diary/') %>"><%= page.section === 'diary' ? '博客' : '日记' %> →</a></nav>
-  <% if (page.section === 'diary') { const months = []; page.posts.toArray().forEach(post => { const current = date(post.date, 'YYYY 年 MM 月'); if (!months.length || months[months.length - 1].label !== current) months.push({ label: current, posts: [] }); months[months.length - 1].posts.push(post); }); months.forEach(group => { %><h2 class="space-month"><%= group.label %></h2><%- partial('personal-post-list', { posts: group.posts }) %><% }); if (!page.posts.length) { %><p class="space-empty">还没有日记。</p><% } } else { %><%- partial('personal-post-list', { posts: page.posts.toArray() }) %><% } %>
-  <%- partial('_partials/paginator') %>
+  <% if (page.section === 'diary') { const portal = new URL(page.personal.diary_portal_url); %>
+    <section class="space-diary-portal" aria-labelledby="private-diary-heading">
+      <h1 id="private-diary-heading">私密日记</h1>
+      <p class="space-intro">持有邀请码的访客可以进入阅读。</p>
+      <form action="<%= portal.href %>" method="get" rel="noreferrer">
+        <label for="diary-code">邀请码</label>
+        <div class="space-diary-actions">
+          <input name="k" id="diary-code" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9_\-]{32}" maxlength="32" />
+          <button type="submit">进入阅读 →</button>
+        </div>
+      </form>
+      <div class="space-diary-links">
+        <a href="<%= portal.href %>" rel="noreferrer">打开阅读页</a>
+        <a href="<%= new URL('/', portal).href %>" rel="noreferrer">主人登录后台</a>
+      </div>
+    </section>
+  <% } else { %>
+    <h1 class="sr-only"><%= page.title %></h1>
+    <p class="space-intro">项目实践、使用心得与个人思考。写下来，让经历成为可以再次出发的地方。</p>
+    <nav class="space-subnav" aria-label="更多阅读方式"><a href="<%= url_for('/archives/') %>">全部归档</a><a href="<%= url_for('/categories/') %>">分类</a><a href="<%= url_for('/tags/') %>">标签</a><a href="<%= url_for('/diary/') %>">日记 →</a></nav>
+    <%- partial('personal-post-list', { posts: page.posts.toArray() }) %>
+    <%- partial('_partials/paginator') %>
+  <% } %>
 </div>

@@ -650,3 +650,21 @@ footer #runtime_span { display: block; margin-top: 8px; font-size: .7rem; line-h
   .space-keywords-head { margin-bottom: 24px; }
   .space-keywords-cloud { gap: 16px 20px; }
 }
+
+.space-diary-portal {
+  width: min(100%, 35rem);
+  margin: 24px auto;
+  padding: clamp(20px, 6vw, 42px);
+  color: var(--text-color);
+  background: var(--space-surface);
+  border: 1px solid var(--space-line);
+  border-radius: 16px;
+}
+.space-diary-portal h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); margin: 0 0 12px; }
+.space-diary-portal label { display: block; margin-bottom: 6px; }
+.space-diary-actions, .space-diary-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.space-diary-actions input, .space-diary-actions button { font: inherit; border-radius: 8px; min-height: 42px; padding: 8px 12px; }
+.space-diary-actions input { flex: 1 1 170px; min-width: 0; color: inherit; background: transparent; border: 1px solid var(--space-line); }
+.space-diary-actions button { color: var(--space-accent); background: var(--space-surface); border: 1px solid var(--space-accent); cursor: pointer; }
+.space-diary-links { margin-top: 21px; color: var(--space-accent); font-size: .87rem; }
+.space-diary-links a:focus-visible, .space-diary-actions :focus-visible { outline: 2px solid var(--space-accent); outline-offset: 2px; }

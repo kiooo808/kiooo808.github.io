@@ -27,6 +27,9 @@ hexo.extend.filter.register('before_generate', function () {
     const registry=require('../lib/lifecycle.cjs').validateRegistry(locals.data['content-lifecycle'] || {});
     const posts = locals.posts.sort('-date');
     const all = posts.toArray();
+    if (all.some(post => sectionOf(post) === 'diary' || /^_posts\/(?:diary|日记)\//.test(post.source))) {
+      throw new Error('日记须通过私密工作台管理，不能进入公开站点构建。');
+    }
     const grouped = Object.fromEntries(['blog', 'knowledge', 'diary'].map(section => [section, posts.filter(post => sectionOf(post) === section)]));
     const common = { personal, grouped, personal_site: true, banner_img_height: 32 };
     const page = (route, title, layout, extra = {}) => ({
@@ -39,8 +42,9 @@ hexo.extend.filter.register('before_generate', function () {
     const routes = [page('', '个人空间', 'personal-home', {
       is_personal_home: true,
       recent
-    }), page('projects/', '项目', 'personal-projects'), page('knowledge/', '知识库', 'personal-knowledge')];
-    for (const [section, title, perPage] of [['blog', '博客', 10], ['diary', '日记', 31]]) {
+    }), page('projects/', '项目', 'personal-projects'), page('knowledge/', '知识库', 'personal-knowledge'),
+      page('diary/', '日记', 'personal-list', { section: 'diary' })];
+    for (const [section, title, perPage] of [['blog', '博客', 10]]) {
       const pages = pagination(section + '/', grouped[section], {
         perPage, layout: 'personal-list', format: 'page/%d/',
         data: { ...common, title, section }

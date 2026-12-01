@@ -1,4 +1,5 @@
 description: 项目、笔记，还有日常。
+diary_portal_url: 'https://myblog-studio.myblog-studio.workers.dev/diary'
 focus_updated: '2026-12-01'
 # Public topic summaries curated from recent conversations; no chat text or links.
 recent_focus:
@@ -57,11 +58,6 @@ projects:
       - MOS 驱动
     related_posts:
       - /2026/11/22/ba41a2b1-4f09-4090-91b8-d7f088c7a23e/
-      - /2026/11/19/77238118-f4c7-4507-afe2-c10d1e6dd646/
-      - /2026/11/20/bae565fa-a121-43ef-b3d4-3e3c62d7aa65/
-      - /2026/11/25/31b3c2ea-df5e-428c-a5f5-77f61888a0b9/
-      - /2026/11/26/426ffed5-cf26-4fb1-bc5e-0683fd4e19bb/
-      - /2026/11/29/1e275c99-9b36-4816-a8cc-49f0bbd3b339/
     order: 1
   - id: stm32-balance-car
     slug: stm32-balance-car
@@ -139,8 +135,6 @@ projects:
       - /2026/11/22/ba41a2b1-4f09-4090-91b8-d7f088c7a23e/
       - /2026/11/21/3e63e957-2afb-4a30-b9e1-efc5b85afc53/
       - /2026/11/23/db073c99-efea-408b-8b90-d53291c79a8d/
-      - /2026/11/26/426ffed5-cf26-4fb1-bc5e-0683fd4e19bb/
-      - /2026/11/29/1e275c99-9b36-4816-a8cc-49f0bbd3b339/
     order: 3
   - id: smart-vision-car
     slug: smart-vision-car
@@ -244,6 +238,5 @@ monthly_keywords:
         tone: muted
 # Do not recommend test/unfinished posts on the homepage. They remain published.
 home_exclude:
-  - 日记/26-10-26 日记.md
   - 个人写作/自恋使人困身孤岛.md
   - 读书笔记/人文社科/心理学/为何家会伤人/读书笔记1.md
