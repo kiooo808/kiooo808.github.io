@@ -32,23 +32,28 @@ hexo.extend.filter.register('before_generate', function () {
     const page = (route, title, layout, extra = {}) => ({
       path: route + 'index.html', layout, data: { ...common, title, ...extra }
     });
+    const eligible = all.filter(post => !post.archive && post.home !== false && !(personal.home_exclude || []).includes(post.source.replace(/^_posts\//, '')));
+    const featuredNonDiary = eligible.filter(post => sectionOf(post) !== 'diary').slice(0, 2);
+    const chosen = new Set(featuredNonDiary.map(post => post.path));
+    const recent = [...featuredNonDiary, ...eligible.filter(post => !chosen.has(post.path)).slice(0, 4 - featuredNonDiary.length)].sort((a, b) => b.date - a.date);
     const routes = [page('', '个人空间', 'personal-home', {
       is_personal_home: true,
-      recent: all.filter(post => !post.archive && post.home !== false && !(personal.home_exclude || []).includes(post.source.replace(/^_posts\//, ''))).slice(0, 4)
+      recent
     }), page('projects/', '项目', 'personal-projects'), page('knowledge/', '知识库', 'personal-knowledge')];
-    for (const [section, title] of [['blog', '博客'], ['diary', '日记']]) {
+    for (const [section, title, perPage] of [['blog', '博客', 10], ['diary', '日记', 31]]) {
       const pages = pagination(section + '/', grouped[section], {
-        perPage: 10, layout: 'personal-list', format: 'page/%d/',
+        perPage, layout: 'personal-list', format: 'page/%d/',
         data: { ...common, title, section }
       });
       routes.push(...(pages.length ? pages : [page(section + '/', title, 'personal-list', {
         section, posts: grouped[section], total: 1
       })]));
     }
+    const normalizeUrl = url => decodeURIComponent(String(url || '')).replace(/^\/+/, '/').replace(/(?:\/index\.html|\/)+$/, '');
     for (const project of personal.projects) {
       routes.push(page('projects/' + project.slug + '/', project.title, 'personal-project', {
         project, projectHtml: hexo.render.renderSync({text:project.body || '',engine:'md'}),
-        logs: all.filter(post => post.categories.toArray().some(category => category.name === project.category) || (project.related_posts || []).some(url=>decodeURIComponent(url)===decodeURIComponent('/'+post.path)))
+        logs: all.filter(post => post.categories.toArray().some(category => category.name === project.category) || (project.related_posts || []).some(url => normalizeUrl(url) === normalizeUrl('/' + post.path)))
       }));
     }
     for(const item of Object.values(registry)) {

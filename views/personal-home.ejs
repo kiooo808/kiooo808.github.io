@@ -6,11 +6,11 @@
       <p class="space-intro"><%= page.personal.description %></p>
     </div>
     <nav class="space-entries" id="home-navigation" aria-label="首页导航">
-      <% for (const [key, title, icon] of [['','首页','icon-home-fill'], ['projects','项目','icon-link-fill'], ['knowledge','知识库','icon-category-fill'], ['blog','博客','icon-articles'], ['diary','日记','icon-date-fill'], ['about','关于','icon-user-fill']]) { %>
+      <% for (const [key, title, icon] of [['','首页','icon-home-fill'], ['projects','项目','icon-link-fill'], ['knowledge','知识库','icon-category-fill'], ['blog','博客','icon-articles'], ['diary','日记','icon-date-fill'], ['statistics','统计','icon-archive-fill']]) { %>
         <a class="space-nav-tile<%= key === '' ? ' is-current' : '' %>" data-section="<%= key || 'home' %>" aria-controls="space-content" href="<%= url_for('/' + (key ? key + '/' : '')) %>"<%- key === '' ? ' aria-current="page"' : '' %>><i class="iconfont <%= icon %>" aria-hidden="true"></i><span><%= title %></span></a>
       <% } %>
       <% if (theme.search.enable) { %><button class="space-nav-tile" type="button" data-section="search" aria-controls="space-content"><i class="iconfont icon-search" aria-hidden="true"></i><span>搜索</span></button><% } %>
-      <% if (theme.dark_mode.enable) { %><button class="space-nav-tile" type="button" id="color-toggle-btn" aria-label="切换亮色或暗黑模式"><i class="iconfont icon-dark" id="color-toggle-icon" aria-hidden="true"></i><span class="space-lights-off">暗黑</span><span class="space-lights-on">亮色</span></button><% } %>
+      <a class="space-nav-tile" data-section="about" aria-controls="space-content" href="<%= url_for('/about/') %>"><i class="iconfont icon-user-fill" aria-hidden="true"></i><span>关于</span></a>
     </nav>
   </section>
   <p class="space-navigation-status sr-only" role="status" aria-live="polite"></p>
@@ -31,5 +31,5 @@
   </section>
   </div></div>
   <template id="space-search-template"><section class="space-inline-search" aria-labelledby="space-search-title"><div class="space-panel-heading"><h2 id="space-search-title">搜索</h2></div><label class="sr-only" for="space-search-input">搜索文章、笔记</label><input type="search" id="space-search-input" placeholder="搜索文章、笔记…" autocomplete="off"><p class="space-search-status" role="status" aria-live="polite">输入关键词，查找站内内容。</p><div class="space-search-results"></div></section></template>
-  <div class="space-closing"><span>kiooo808</span><nav aria-label="更多内容"><a href="<%= url_for('/archives/') %>">归档</a><a href="<%= url_for('/tags/') %>">标签</a><a href="<%= url_for('/about/') %>">关于</a></nav></div>
+  <div class="space-closing"><span>kiooo808</span><nav aria-label="更多内容"><a href="<%= url_for('/archives/') %>">归档</a><a href="<%= url_for('/tags/') %>">标签</a><a href="<%= url_for('/statistics/') %>">统计</a><a href="<%= url_for('/about/') %>">关于</a></nav></div>
 </div>
