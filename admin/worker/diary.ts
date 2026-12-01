@@ -1,4 +1,5 @@
 import { b64, cookie, hash, isOwner, sameOrigin } from "./auth";
+import { DEFAULT_DIARY_VISIBILITY } from "../shared/diary";
 import { jsonBody, limitedBody } from "./request-body";
 import { Env, HttpError, json, now } from "./types";
 import type { Diary, DiaryInvite, DiaryView } from "../shared/diary";
@@ -75,7 +76,10 @@ function textField(
   return value.trim();
 }
 
-async function diaryValues(request: Request) {
+async function diaryValues(
+  request: Request,
+  defaultVisibility: typeof DEFAULT_DIARY_VISIBILITY | null = null,
+) {
   const data = await jsonBody(request);
   const title = textField(data?.title, 200, "标题", true);
   const date = textField(data.date, 40, "日期", true);
@@ -95,8 +99,8 @@ async function diaryValues(request: Request) {
   const tags: unknown = data.tags ?? [];
   if (!Array.isArray(tags) || tags.length > 50)
     throw new HttpError(400, "标签须为数组，最多 50 个。");
-  const visibility: unknown = data.visibility ?? "owner";
-  if (visibility !== "owner" && visibility !== "invite")
+  const visibility: unknown = data.visibility ?? defaultVisibility;
+  if (visibility !== null && visibility !== "owner" && visibility !== "invite")
     throw new HttpError(400, "请选择日记可见性。");
   return [
     title,
@@ -617,7 +621,7 @@ export async function diaryManagement(request: Request, env: Env, url: URL) {
     return json(rows.results.map(withTags));
   }
   if (path === collection && method === "POST") {
-    const columns = await diaryValues(request);
+    const columns = await diaryValues(request, DEFAULT_DIARY_VISIBILITY);
     const id = crypto.randomUUID();
     const at = now();
     const row = await env.DB.prepare(
@@ -696,7 +700,7 @@ export async function diaryManagement(request: Request, env: Env, url: URL) {
       .first<DiaryRow>();
   if (method === "PUT")
     row = await env.DB.prepare(
-      "UPDATE private_diaries SET title=?,body=?,date=?,tags=?,description=?,visibility=?,updated=? WHERE id=? AND archived=0 RETURNING *",
+      "UPDATE private_diaries SET title=?,body=?,date=?,tags=?,description=?,visibility=COALESCE(?,visibility),updated=? WHERE id=? AND archived=0 RETURNING *",
     )
       .bind(...(await diaryValues(request)), now(), id)
       .first<DiaryRow>();

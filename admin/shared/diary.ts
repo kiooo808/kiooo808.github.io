@@ -1,3 +1,5 @@
+export const DEFAULT_DIARY_VISIBILITY = "invite";
+
 export type DiaryFields = {
   title: string;
   body: string;

@@ -150,7 +150,6 @@ export function DiaryReader({ initialToken }: { initialToken: string | null }) {
           <p className="diary-muted">
             日记主人可以在后台查看阅读记录，包括大致地区和设备。
           </p>
-          <a href="/">主人登录后台 ↗</a>
         </section>
       ) : (
         <>

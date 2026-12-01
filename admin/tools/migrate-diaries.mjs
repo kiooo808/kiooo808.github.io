@@ -194,7 +194,7 @@ function main() {
   const at = new Date().toISOString();
   const statements = diaries.map(
     (row) =>
-      "INSERT INTO private_diaries(id,title,body,date,tags,description,source_key,created,updated) VALUES(" +
+      "INSERT INTO private_diaries(id,title,body,date,tags,description,visibility,source_key,created,updated) VALUES(" +
       [
         row.id,
         row.title,
@@ -202,6 +202,7 @@ function main() {
         row.date,
         row.tags,
         row.description,
+        "invite",
         row.sourcePath,
         at,
         at,

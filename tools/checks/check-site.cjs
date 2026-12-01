@@ -41,6 +41,7 @@ for (const file of pages) {
 const diaryPortal = read('diary/index.html');
 assert(diaryPortal.includes('https://myblog-studio.myblog-studio.workers.dev/diary'), 'private diary portal must send codes to the Worker');
 assert(!diaryPortal.includes('class="space-post-row"'), 'private diary portal must not list public posts');
+assert.doesNotMatch(diaryPortal, /主人登录|https:\/\/myblog-studio\.myblog-studio\.workers\.dev(?:\/(?:api\/auth\/login)?)?"/i, 'the public diary portal must not expose a workbench link');
 for (const file of ['categories/日记/index.html', 'tags/日记/index.html', 'images/uploads/0e3ea377-05a1-40b5-be5d-d983fca6d579.jpg']) {
   assert(!fs.existsSync(path.join(root, file)), 'retired diary output still exists: ' + file);
 }

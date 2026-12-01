@@ -213,7 +213,7 @@ test("owner endpoints require a valid owner session and same-origin writes", asy
 
 test("owner can create, update, archive, restore and permanently remove a diary", async () => {
   const entry = await create();
-  assert.equal(entry.visibility, "owner");
+  assert.equal(entry.visibility, "invite");
   assert.equal(entry.archived, 0);
   assert.deepEqual(entry.tags, ["tag"]);
   assert.equal((await read(entry.id, owner)).status, 200);
@@ -260,6 +260,51 @@ test("owner can create, update, archive, restore and permanently remove a diary"
     204,
   );
   assert.equal((await request(location, { cookie: owner })).status, 404);
+});
+
+test("explicit owner visibility survives an edit that omits visibility", async () => {
+  const entry = await create("owner");
+  const response = await request(collection + "/" + entry.id, {
+    cookie: owner,
+    method: "PUT",
+    data: { ...fields, title: "Revised privately" },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(((await response.json()) as Diary).visibility, "owner");
+  assert.equal(
+    (await read(entry.id, await unlock((await invite()).token))).status,
+    403,
+  );
+});
+
+test("visibility backfill also updates archived diaries while keeping them in the trash", async () => {
+  const active = await create("owner");
+  const archived = await create("owner", "Archived private diary");
+  assert.equal(
+    (
+      await request(collection + "/" + archived.id, {
+        method: "DELETE",
+        cookie: owner,
+      })
+    ).status,
+    204,
+  );
+  await db
+    .prepare(
+      readFileSync("migrations/0004_diary_invite_visibility.sql", "utf8"),
+    )
+    .run();
+  for (const entry of [active, archived]) {
+    const response = await request(collection + "/" + entry.id, {
+      cookie: owner,
+    });
+    const saved = (await response.json()) as Diary;
+    assert.equal(saved.visibility, "invite");
+    assert.equal(saved.archived, entry.id === archived.id ? 1 : 0);
+  }
+  const cookie = await unlock((await invite()).token);
+  assert.equal((await read(active.id, cookie)).status, 200);
+  assert.equal((await read(archived.id, cookie)).status, 403);
 });
 
 test("old public diary drafts cannot enter the public publishing queue", async () => {

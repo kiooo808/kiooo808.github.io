@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { stringify } from "yaml";
+import { DEFAULT_DIARY_VISIBILITY } from "../shared/diary";
 import type {
   Diary,
   DiaryFields,
@@ -36,7 +37,7 @@ function defaultDiary(): DiaryFields {
     body: "",
     description: "",
     tags: [],
-    visibility: "owner",
+    visibility: DEFAULT_DIARY_VISIBILITY,
     date: new Date().toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" }),
   };
 }
