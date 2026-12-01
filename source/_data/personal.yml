@@ -19,15 +19,6 @@ recent_focus:
     tags: []
     order: 6
 topics:
-  - name: 电气控制
-    category: 电气控制技术
-    description: 电动机与控制电路
-  - name: C 语言
-    category: c语言学习与应用
-    description: 基础语法与程序练习
-  - name: 英语学习
-    category: 英语四级
-    description: 四级词汇与阅读练习
   - name: 阅读笔记
     category: 读书笔记
     description: 阅读摘记与个人理解
