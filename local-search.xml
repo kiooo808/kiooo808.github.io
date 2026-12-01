@@ -4,6 +4,35 @@
   
   
   <entry>
+    <title>EnglishApp.V3</title>
+    <link href="/2026/12/01/%E5%85%B6%E5%AE%83/%E7%BD%91%E9%A1%B5%E6%9B%B4%E6%96%B0/EnglishApp.V3/"/>
+    <url>/2026/12/01/%E5%85%B6%E5%AE%83/%E7%BD%91%E9%A1%B5%E6%9B%B4%E6%96%B0/EnglishApp.V3/</url>
+    
+    <content type="html"><![CDATA[<p>v3.0 版本对 EnglishApp 进行了全面的界面重塑与体验升级，弱化装饰感、强化专注学习的工具属性，同时在完全兼容原有本地 IndexedDB 数据的基础上，补齐了一批高频实用功能。</p><p>更新内容介绍：</p><ol><li><p><strong>全新清爽工具风 UI 与响应式布局</strong></p><ul><li>告别原先的新拟态样式，采用高可读性的清爽工具风设计语言，重构浅色 &#x2F; 深色两套配色体系，所有图标统一替换为精致的内联 SVG 图标。</li><li><strong>桌面端</strong>新增左侧固定导航栏并居中限定内容宽度，告别大屏拉伸感；<strong>移动端</strong>自动切换为底部磨砂玻璃导航栏，适配底部安全区。</li><li>去掉各页面冗杂的小字提示，改为<strong>首次进入弹出分步使用提醒</strong>（每个界面独立一页，支持右滑进入下一条，最后一条提供「以后不再显示」选项），并可在「个人中心 → 使用提醒」中随时重新查看。</li></ul></li><li><p><strong>交互弹窗全面内置化</strong></p><ul><li>使用统一风格的内置弹窗替代全部浏览器原生 <code>prompt</code> &#x2F; <code>confirm</code>，包括保存释义、分栏添加例句、新建&#x2F;删除收藏夹、导入 AI 文章、全量&#x2F;纯词书导出选择，以及历史数据删除的二次确认。</li><li>登录页自动记住上次使用的用户名，下次打开直接进入学习空间，个人中心可随时退出或切换账号。</li></ul></li><li><p><strong>查询页与语音朗读升级</strong></p><ul><li>完整保留查询后自动展开有道词典（含深色模式亮度调节）与剪贴板快存释义的工作流。</li><li>接入浏览器原生语音朗读（Web Speech API），支持单词与单条例句朗读，并可在个人中心切换 <strong>美音 (US) &#x2F; 英音 (UK)</strong>。</li><li>查询结果卡新增快捷收藏、加入生词本按钮，每条例句支持单独朗读与删除。</li></ul></li><li><p><strong>词库、复习、统计与阅读体验增强</strong></p><ul><li><strong>我的词库</strong>：新增实时搜索（支持按英文单词或中文释义匹配）以及「全部 &#x2F; 待补释义 &#x2F; 含例句 &#x2F; 生词本」快捷筛选。</li><li><strong>复习调度</strong>：卡片模式支持先回忆再点击或按 <code>Space</code> 翻面看释义，桌面端支持 <code>1 / 2 / 3</code> 快捷键标记与 <code>R</code> 键朗读；新增**「拼写练习」**默写模式（看释义&#x2F;听发音拼写，逐字母高亮核对）；复习分布增加可视化进度条。</li><li><strong>学习统计</strong>：日历新增按月切换与「回到本月」按钮，点击日期在下方直观展示当日学习与复习数据。</li><li><strong>文章生成</strong>：导入的 AI 短文自动高亮词库中已收录的单词，<strong>点击文中任意英文单词即可直接弹窗查看释义或一键查词收录</strong>；支持删除旧文章。</li></ul></li></ol>]]></content>
+    
+    
+    <categories>
+      
+      <category>其它</category>
+      
+      <category>网页更新</category>
+      
+      <category>EnglishApp</category>
+      
+    </categories>
+    
+    
+    <tags>
+      
+      <tag>功能更新</tag>
+      
+    </tags>
+    
+  </entry>
+  
+  
+  
+  <entry>
     <title>26-11-30-日记</title>
     <link href="/2026/11/30/cc4dea86-e587-467a-bae9-b95837527756/"/>
     <url>/2026/11/30/cc4dea86-e587-467a-bae9-b95837527756/</url>
