@@ -4,7 +4,7 @@
   const navigation = document.getElementById('home-navigation');
   const view = document.getElementById('space-content');
   if (!navigation || !view) return;
-  const labels = { home: '首页', projects: '项目', knowledge: '知识库', blog: '博客', diary: '日记', about: '关于', search: '搜索' };
+  const labels = { home: '首页', projects: '项目', knowledge: '知识库', blog: '博客', diary: '日记', about: '关于', search: '搜索', statistics: '统计' };
   const controls = [...navigation.querySelectorAll('[data-section]')];
   const home = view.firstElementChild.cloneNode(true);
   const status = document.querySelector('.space-navigation-status');

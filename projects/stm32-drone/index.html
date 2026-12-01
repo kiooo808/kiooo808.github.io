@@ -21,8 +21,8 @@
   
     <meta name="description" content="kiooo808 的个人空间：项目实践、课程学习、读书笔记与日常记录。">
 <meta property="og:type" content="website">
-<meta property="og:title" content="日记">
-<meta property="og:url" content="https://kiooo808.github.io/diary/page/2/index.html">
+<meta property="og:title" content="STM32 空心杯无人机">
+<meta property="og:url" content="https://kiooo808.github.io/projects/stm32-drone/index.html">
 <meta property="og:site_name" content="kiooo808">
 <meta property="og:description" content="kiooo808 的个人空间：项目实践、课程学习、读书笔记与日常记录。">
 <meta property="og:locale" content="zh_CN">
@@ -32,7 +32,7 @@
   
   
   
-  <title>日记 - kiooo808</title>
+  <title>STM32 空心杯无人机 - kiooo808</title>
 
   <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
 
@@ -50,7 +50,7 @@
 <link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
 
 
-<link  rel="stylesheet" href="/css/main.css?v=bd707673e1a9" />
+<link  rel="stylesheet" href="/css/main.css?v=fa5d289fdf81" />
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -61,7 +61,7 @@
 
 
   
-<link rel="stylesheet" href="/css/custom.css?v=bd707673e1a9">
+<link rel="stylesheet" href="/css/custom.css?v=fa5d289fdf81">
 
 
 
@@ -327,7 +327,7 @@
       <div class="banner-text text-center fade-in-up">
         <div class="h2">
           
-            <span id="subtitle">日记</span>
+            <span id="subtitle">STM32 空心杯无人机</span>
           
         </div>
 
@@ -356,60 +356,33 @@
           <div class="container">
             <div class="row">
               <div class="col-12 col-md-10 m-auto">
-                <div class="personal-site site-hub">
-  <h1 class="sr-only">日记</h1>
-  <p class="space-intro">学习之外，也记录日常。按时间回看那些平凡而具体的片段。</p>
-  <nav class="space-subnav" aria-label="更多阅读方式"><a href="/archives/">全部归档</a><a href="/categories/">分类</a><a href="/tags/">标签</a><a href="/blog/">博客 →</a></nav>
-  <h2 class="space-month">2026 年 11 月</h2>
-<div class="space-post-list">
-  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-20T15:22:15.000Z">2026.11.20</time><span>日记</span></div><div><h3><a href="/2026/11/20/bae565fa-a121-43ef-b3d4-3e3c62d7aa65/">26-11-20-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-20-日记" href="/2026/11/20/bae565fa-a121-43ef-b3d4-3e3c62d7aa65/">↗</a></article>
-</div>
+                <div class="personal-site site-hub"><h1>STM32 空心杯无人机</h1><a class="space-back" href="/projects/">← 所有项目</a>
 
+<p class="space-intro">基于 STM32F103C8T6 自制的小型空心杯四轴无人机，从原理图、PCB 布局布线、焊接排错到无线遥控配对全流程独立实践。</p><p class="space-eyebrow">试飞调试中</p>
+<div class="space-tags"><span>STM32F103</span><span>PCB 设计</span><span>nRF24L01</span><span>MOS 驱动</span></div>
+
+<article class="page-content project-body"><h2 id="项目简介"><a href="#项目简介" class="headerlink" title="项目简介"></a>项目简介</h2><p>一台从零开始设计的微型空心杯无人机，主控采用 STM32F103C8T6，搭配姿态传感器、MOS 管电机驱动电路与 nRF24L01 无线遥控模块，整板尺寸控制在 10cm × 10cm 以内。</p>
+<h2 id="当前进展"><a href="#当前进展" class="headerlink" title="当前进展"></a>当前进展</h2><ul>
+<li>完成飞控板与遥控器原理图、PCB 布局布线及打板焊接</li>
+<li>完成供电、LED 状态、STM32 下载与无线遥控配对验证</li>
+<li>排查并修正电机转向问题，已实现短暂离地试飞</li>
+<li>下一步：更换摩擦异常的空心杯电机并继续调试悬停与姿态稳定</li>
+</ul>
+</article><section class="space-section"><h2>开发与更新记录</h2>
 <div class="space-post-list">
+  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-29T14:11:18.000Z">2026.11.29</time><span>日记</span></div><div><h3><a href="/2026/11/29/1e275c99-9b36-4816-a8cc-49f0bbd3b339/">26-11-29-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-29-日记" href="/2026/11/29/1e275c99-9b36-4816-a8cc-49f0bbd3b339/">↗</a></article>
+
+  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-26T14:16:03.000Z">2026.11.26</time><span>日记</span></div><div><h3><a href="/2026/11/26/426ffed5-cf26-4fb1-bc5e-0683fd4e19bb/">26-11-26-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-26-日记" href="/2026/11/26/426ffed5-cf26-4fb1-bc5e-0683fd4e19bb/">↗</a></article>
+
+  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-25T15:47:13.000Z">2026.11.25</time><span>日记</span></div><div><h3><a href="/2026/11/25/31b3c2ea-df5e-428c-a5f5-77f61888a0b9/">26-11-25-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-25-日记" href="/2026/11/25/31b3c2ea-df5e-428c-a5f5-77f61888a0b9/">↗</a></article>
+
+  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-21T17:04:05.000Z">2026.11.22</time><span>博客</span></div><div><h3><a href="/2026/11/22/ba41a2b1-4f09-4090-91b8-d7f088c7a23e/">从暑假末期到现在：一段兜兜转转的学习经历</a></h3><p>从平衡车、ESP32 云台、视觉小车到空心杯无人机与 FOC，回顾几个月里看似绕路却彼此连通的硬件学习历程。</p></div><a class="space-row-arrow" aria-label="阅读：从暑假末期到现在：一段兜兜转转的学习经历" href="/2026/11/22/ba41a2b1-4f09-4090-91b8-d7f088c7a23e/">↗</a></article>
+
+  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-20T15:22:15.000Z">2026.11.20</time><span>日记</span></div><div><h3><a href="/2026/11/20/bae565fa-a121-43ef-b3d4-3e3c62d7aa65/">26-11-20-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-20-日记" href="/2026/11/20/bae565fa-a121-43ef-b3d4-3e3c62d7aa65/">↗</a></article>
+
   <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-19T15:07:57.000Z">2026.11.19</time><span>日记</span></div><div><h3><a href="/2026/11/19/77238118-f4c7-4507-afe2-c10d1e6dd646/">26-11-19-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-19-日记" href="/2026/11/19/77238118-f4c7-4507-afe2-c10d1e6dd646/">↗</a></article>
 </div>
-
-<div class="space-post-list">
-  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-18T15:49:38.000Z">2026.11.18</time><span>日记</span></div><div><h3><a href="/2026/11/18/af766f28-6e14-41ae-8708-5f5f5e484c1f/">26-11-18-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-18-日记" href="/2026/11/18/af766f28-6e14-41ae-8708-5f5f5e484c1f/">↗</a></article>
-</div>
-
-<div class="space-post-list">
-  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-17T15:29:43.000Z">2026.11.17</time><span>日记</span></div><div><h3><a href="/2026/11/17/16beba3c-b0c5-4c4d-b03a-9a24f183b88e/">26-11-17-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-17-日记" href="/2026/11/17/16beba3c-b0c5-4c4d-b03a-9a24f183b88e/">↗</a></article>
-</div>
-
-<div class="space-post-list">
-  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-16T14:10:32.000Z">2026.11.16</time><span>日记</span></div><div><h3><a href="/2026/11/16/12206d2c-80c0-4911-aab3-209959cfd991/">26-11-16-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-16-日记" href="/2026/11/16/12206d2c-80c0-4911-aab3-209959cfd991/">↗</a></article>
-</div>
-
-<div class="space-post-list">
-  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-15T14:01:47.000Z">2026.11.15</time><span>日记</span></div><div><h3><a href="/2026/11/15/825b0706-2d84-4079-a52f-fff4b6cd21fd/">26-11-15-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-15-日记" href="/2026/11/15/825b0706-2d84-4079-a52f-fff4b6cd21fd/">↗</a></article>
-</div>
-
-<div class="space-post-list">
-  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-14T07:48:31.000Z">2026.11.14</time><span>日记</span></div><div><h3><a href="/2026/11/14/368bca85-232a-4737-a7bb-dc2493f7260a/">26-11-14-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-14-日记" href="/2026/11/14/368bca85-232a-4737-a7bb-dc2493f7260a/">↗</a></article>
-</div>
-
-<div class="space-post-list">
-  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-13T05:59:28.000Z">2026.11.13</time><span>日记</span></div><div><h3><a href="/2026/11/13/e2966b95-d04b-4ac3-8db7-ea2c8771af91/">26-11-13-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-13-日记" href="/2026/11/13/e2966b95-d04b-4ac3-8db7-ea2c8771af91/">↗</a></article>
-</div>
-
-<div class="space-post-list">
-  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-12T10:08:04.000Z">2026.11.12</time><span>日记</span></div><div><h3><a href="/2026/11/12/8365cb93-6d72-4808-bb50-3258478eb56d/">26-11-12-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-12-日记" href="/2026/11/12/8365cb93-6d72-4808-bb50-3258478eb56d/">↗</a></article>
-</div>
-
-<div class="space-post-list">
-  <article class="space-post-row"><div class="space-post-date"><time datetime="2026-11-11T15:39:11.000Z">2026.11.11</time><span>日记</span></div><div><h3><a href="/2026/11/11/4d678a82-626e-4d83-9b11-b56651169f55/">26-11-11-日记</a></h3></div><a class="space-row-arrow" aria-label="阅读：26-11-11-日记" href="/2026/11/11/4d678a82-626e-4d83-9b11-b56651169f55/">↗</a></article>
-</div>
-
-  
-  <nav aria-label="navigation">
-    <span class="pagination" id="pagination">
-      <a class="extend prev" rel="prev" href="/diary/"><i class="iconfont icon-arrowleft"></i></a><a class="page-number" href="/diary/">1</a><span class="page-number current">2</span><a class="page-number" href="/diary/page/3/#board">3</a><a class="page-number" href="/diary/page/4/#board">4</a><a class="extend next" rel="next" href="/diary/page/3/#board"><i class="iconfont icon-arrowright"></i></a>
-    </span>
-  </nav>
-
-
-</div>
+</section></div>
 
               </div>
             </div>
@@ -520,6 +493,10 @@
   <script  src="/js/local-search.js" ></script>
 
 
+
+
+  
+<script src="/js/site-runtime.js"></script>
 
 
 
