@@ -1,7 +1,10 @@
 <% if (page.is_personal_home) { %>
   <div class="header-inner personal-home-header">
     <nav id="navbar" class="navbar fixed-top" aria-label="页头">
-      <div class="container"><a class="navbar-brand" href="<%= url_for('/') %>">kiooo808<span class="space-brand-dot" aria-hidden="true"></span></a></div>
+      <div class="container">
+        <a class="navbar-brand" href="<%= url_for('/') %>">kiooo808<span class="space-brand-dot" aria-hidden="true"></span></a>
+        <% if (theme.dark_mode.enable) { %><button class="space-theme-corner" type="button" id="color-toggle-btn" aria-label="切换亮色或暗黑模式"><i class="iconfont icon-dark" id="color-toggle-icon" aria-hidden="true"></i><span class="space-lights-off">暗黑</span><span class="space-lights-on">亮色</span></button><% } %>
+      </div>
     </nav>
   </div>
   <script src="<%= url_for('/js/personal-navigation.js') %>" defer></script>

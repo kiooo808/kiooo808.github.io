@@ -1,0 +1,38 @@
+<div class="personal-site site-hub">
+  <h1 class="sr-only"><%= page.title %></h1>
+  <section class="space-profile" aria-label="关于 kiooo808">
+    <img class="about-avatar-photo" src="<%= url_for('/about/大河2.jpg') %>" width="150" height="150" alt="kiooo808 的头像" loading="eager">
+    <h2 class="space-profile-name">kiooo808</h2>
+    <p>更新一些个人日常动态，记录硬件实践、学习思考与兴趣轨迹。</p>
+    <div class="space-tags" aria-label="关注方向">
+      <span>嵌入式开发</span>
+      <span>PCB 设计</span>
+      <span>电机控制 / FOC</span>
+      <span>AI 辅助学习</span>
+    </div>
+    <p>联系邮件：<a href="mailto:marx0505x@gmail.com">marx0505x@gmail.com</a></p>
+    <p>GitHub：<a href="https://github.com/kiooo808" target="_blank" rel="noopener noreferrer">github.com/kiooo808</a></p>
+  </section>
+  <% const months = (site.data.personal && site.data.personal.monthly_keywords) || []; %>
+  <% if (months.length) { %>
+    <section class="space-keywords-card space-about-keywords" data-keywords-root>
+      <div class="space-keywords-head">
+        <h2 class="space-keywords-title" data-keywords-title><%= months[0].label %> · 个人关键词</h2>
+        <% if (months.length > 1) { %>
+          <nav class="space-keywords-months" aria-label="按月回溯">
+            <% months.forEach((item, index) => { %>
+              <button type="button" class="space-month-pill<%= index === 0 ? ' is-active' : '' %>" data-keyword-month="<%= item.month %>" data-keyword-label="<%= item.label %>" aria-pressed="<%= index === 0 ? 'true' : 'false' %>"><%= item.label %></button>
+            <% }) %>
+          </nav>
+        <% } %>
+      </div>
+      <% months.forEach((item, index) => { %>
+        <div class="space-keywords-cloud<%= index === 0 ? '' : ' is-hidden' %>" data-keyword-panel="<%= item.month %>">
+          <% (item.words || []).forEach(word => { %>
+            <span class="kw-item kw-<%= word.size || 'md' %> kw-tone-<%= word.tone || 'muted' %>"><%= word.text %></span>
+          <% }) %>
+        </div>
+      <% }) %>
+    </section>
+  <% } %>
+</div>

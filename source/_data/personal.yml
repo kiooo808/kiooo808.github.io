@@ -31,9 +31,101 @@ topics:
     category: 读书笔记
     description: 阅读摘记与个人理解
 projects:
+  - id: stm32-drone
+    slug: stm32-drone
+    title: STM32 空心杯无人机
+    label: 嵌入式硬件项目
+    status: 试飞调试中
+    description: 基于 STM32F103C8T6 自制的小型空心杯四轴无人机，从原理图、PCB 布局布线、焊接排错到无线遥控配对全流程独立实践。
+    body: |
+      ## 项目简介
+
+      一台从零开始设计的微型空心杯无人机，主控采用 STM32F103C8T6，搭配姿态传感器、MOS 管电机驱动电路与 nRF24L01 无线遥控模块，整板尺寸控制在 10cm × 10cm 以内。
+
+      ## 当前进展
+
+      - 完成飞控板与遥控器原理图、PCB 布局布线及打板焊接
+      - 完成供电、LED 状态、STM32 下载与无线遥控配对验证
+      - 排查并修正电机转向问题，已实现短暂离地试飞
+      - 下一步：更换摩擦异常的空心杯电机并继续调试悬停与姿态稳定
+    url: ''
+    category: STM32 无人机
+    stack:
+      - STM32F103
+      - PCB 设计
+      - nRF24L01
+      - MOS 驱动
+    related_posts:
+      - /2026/11/22/ba41a2b1-4f09-4090-91b8-d7f088c7a23e/
+      - /2026/11/19/77238118-f4c7-4507-afe2-c10d1e6dd646/
+      - /2026/11/20/bae565fa-a121-43ef-b3d4-3e3c62d7aa65/
+      - /2026/11/25/31b3c2ea-df5e-428c-a5f5-77f61888a0b9/
+      - /2026/11/26/426ffed5-cf26-4fb1-bc5e-0683fd4e19bb/
+      - /2026/11/29/1e275c99-9b36-4816-a8cc-49f0bbd3b339/
+    order: 1
+  - id: foc-driver
+    slug: foc-driver
+    title: FOC 无刷电机驱控板
+    label: 电机控制实践
+    status: 打板筹备中
+    description: 面向无刷云台与轮腿机器人关节控制的自制 FOC 驱控板，基于 Clarke / Park 变换与三相驱动原理设计，准备搭配 2804 电机开展实验。
+    body: |
+      ## 项目简介
+
+      最初为了实现轮腿机器人关节控制而接触 FOC，在经历小车与无人机硬件设计的知识积累后，重新拆解并完成了自己的 FOC 驱控板设计。
+
+      ## 当前进展
+
+      - 完成 FOC 控制原理学习与 Clarke / Park 变换推导
+      - 完成 FOC 驱控板原理图与 PCB 布局布线并下单制板
+      - 完成 BOM 清单整理，准备采购元器件并结合 STM32F103 与 2804 无刷电机进行实物调试
+    url: ''
+    category: FOC
+    stack:
+      - FOC
+      - 三相无刷电机
+      - STM32
+      - 模拟电路
+    related_posts:
+      - /2026/11/22/ba41a2b1-4f09-4090-91b8-d7f088c7a23e/
+      - /2026/11/21/3e63e957-2afb-4a30-b9e1-efc5b85afc53/
+      - /2026/11/23/db073c99-efea-408b-8b90-d53291c79a8d/
+      - /2026/11/26/426ffed5-cf26-4fb1-bc5e-0683fd4e19bb/
+      - /2026/11/29/1e275c99-9b36-4816-a8cc-49f0bbd3b339/
+    order: 2
+  - id: smart-vision-car
+    slug: smart-vision-car
+    title: 电赛综合视觉小车
+    label: 竞赛与视觉探索
+    status: 迭代中
+    description: 为备战全国大学生电子设计竞赛搭建的综合实验小车，整合底板自制、编码器闭环循迹、路口选择与 K230 动态激光追踪。
+    body: |
+      ## 项目简介
+
+      围绕电赛常见的控制与视觉赛题方向，将传感器检测、电机运动控制与 K230 机器视觉识别整合到同一套小车平台中。
+
+      ## 当前进展
+
+      - 完成两版自制 PCB 底板迭代与电机编码器接入
+      - 实现基础循迹、路口选择与视觉模块激光追踪联调
+      - 持续优化环境光抗干扰能力与云台控制精度
+    url: ''
+    category: 电赛小车
+    stack:
+      - K230 视觉
+      - 嵌入式控制
+      - PCB 底板
+      - 编码器
+    related_posts:
+      - /2026/11/22/ba41a2b1-4f09-4090-91b8-d7f088c7a23e/
+      - /2026/11/04/78717cc0-a737-4a02-9f2b-8976228e9e79/
+      - /2026/11/05/1fbf6702-2595-4b53-973e-31096376ae7d/
+      - /2026/11/11/4d678a82-626e-4d83-9b11-b56651169f55/
+    order: 3
   - slug: englishapp
     title: EnglishApp
     label: 英语学习工具
+    status: 已上线
     description: 记录单词、释义和例句的英语学习工具。
     url: /apps/EnglishApp-v2-kio.html
     category: EnglishApp
@@ -42,6 +134,65 @@ projects:
       - JavaScript
       - 本地存储
     id: englishapp
+    order: 4
+monthly_keywords:
+  - month: '2026-11'
+    label: '2026年11月'
+    words:
+      - text: 创造力
+        size: xl
+        tone: blue
+      - text: 责任感
+        size: md
+        tone: muted
+      - text: 自我探索
+        size: lg
+        tone: amber
+      - text: 遗憾
+        size: sm
+        tone: muted
+      - text: 好奇心
+        size: sm
+        tone: muted
+      - text: 成长
+        size: xl
+        tone: bright
+      - text: 关系边界
+        size: lg
+        tone: purple
+      - text: 孤独
+        size: sm
+        tone: muted
+      - text: 重新出发
+        size: lg
+        tone: green
+      - text: 理想主义
+        size: md
+        tone: muted
+  - month: '2026-04'
+    label: '2026年4月'
+    words:
+      - text: 起步
+        size: xl
+        tone: blue
+      - text: 自我边界
+        size: lg
+        tone: purple
+      - text: 英语四级
+        size: md
+        tone: muted
+      - text: 电气控制
+        size: md
+        tone: amber
+      - text: EnglishApp
+        size: lg
+        tone: green
+      - text: 读书思考
+        size: sm
+        tone: muted
+      - text: C语言
+        size: sm
+        tone: muted
 # Do not recommend test/unfinished posts on the homepage. They remain published.
 home_exclude:
   - 日记/26-10-26 日记.md
