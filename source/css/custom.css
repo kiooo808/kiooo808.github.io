@@ -71,10 +71,11 @@ body:has(.site-home) #board > .container { padding: 0; }
 .space-section h2, .space-knowledge-topic h2 { font-size: 1rem; font-weight: 600; margin: 0; }
 .space-section-heading > a { color: var(--space-muted); font-size: .7rem; }
 .space-projects { display: grid; gap: 20px; }
-.space-project-card { border: 1px solid var(--space-line); border-radius: 14px; background: var(--space-surface); overflow: hidden; }
+.space-project-card { border: 1px solid var(--space-line); border-radius: 14px; background: var(--space-surface); overflow: hidden; overflow-wrap: anywhere; }
 .space-project-info { padding: 26px; }
 .space-project-title { display: flex; align-items: center; gap: 16px; }
-.space-project-art { display: flex; align-items: center; justify-content: center; flex: 0 0 56px; height: 56px; border-radius: 13px; background: #ece5f7; color: #776398; font: 30px Georgia, serif; letter-spacing: -.07em; }
+.space-project-title > :last-child { min-width: 0; }
+.space-project-art { display: flex; align-items: center; justify-content: center; flex: 0 0 56px; height: 56px; border-radius: 13px; background: #ece5f7; color: #776398; font: 600 18px/1.2 Georgia, "Microsoft YaHei", "PingFang SC", serif; white-space: nowrap; }
 .space-project-art > span { color: #b4a4d1; }
 [data-user-color-scheme='dark'] .space-project-art { background: #40334f; color: #d5c1f0; }
 .space-project-title .space-eyebrow { margin: 0 0 5px; letter-spacing: .04em; font-size: .65rem; }
