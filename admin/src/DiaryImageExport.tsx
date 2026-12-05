@@ -556,6 +556,7 @@ export function DiaryImageExport({
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [generated, setGenerated] = useState<GeneratedImage[]>([]);
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const longCardRef = useRef<HTMLDivElement>(null);
@@ -566,6 +567,8 @@ export function DiaryImageExport({
   const measureBlocksRef = useRef<HTMLDivElement>(null);
   const generatedRef = useRef<GeneratedImage[]>([]);
   generatedRef.current = generated;
+  const mobileControlsOpenRef = useRef(false);
+  mobileControlsOpenRef.current = mobileControlsOpen;
 
   const revokeGenerated = useCallback((items: GeneratedImage[]) => {
     for (const item of items) URL.revokeObjectURL(item.url);
@@ -579,7 +582,16 @@ export function DiaryImageExport({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        if (
+          mobileControlsOpenRef.current &&
+          window.matchMedia("(max-width: 860px)").matches
+        ) {
+          setMobileControlsOpen(false);
+          return;
+        }
+        onClose();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -898,10 +910,12 @@ export function DiaryImageExport({
           });
           setStatus("已调起系统分享。");
         } else {
+          setMobileControlsOpen(false);
           stageRef.current?.scrollTo({ top: 0, behavior: "smooth" });
           setStatus("当前浏览器不支持直接分享文件，已生成图片置于预览区顶部供保存。");
         }
       } else {
+        setMobileControlsOpen(false);
         stageRef.current?.scrollTo({ top: 0, behavior: "smooth" });
         setStatus(
           results.length > 1
@@ -977,6 +991,14 @@ export function DiaryImageExport({
 
   const cardThemeClass = `diary-export-card diary-export-theme-${options.theme} diary-export-font-${options.font}`;
   const scaledCardWidth = Math.round(DIARY_CARD_WIDTH * previewScale);
+  const currentThemeLabel =
+    DIARY_CARD_THEMES.find((item) => item.id === options.theme)?.label || "";
+  const mobileSummary =
+    options.layout === "cards"
+      ? `3:4 · ${pages.length} 张 · ${currentThemeLabel}`
+      : longScaleInfo.longWarning
+        ? `经典长图 · 建议 3:4`
+        : `经典长图 · ${currentThemeLabel}`;
 
   function renderHeader() {
     return (
@@ -1220,8 +1242,62 @@ export function DiaryImageExport({
             )}
           </div>
 
-          <aside className="diary-export-sidebar" aria-label="样式与导出设置">
-            <div className="diary-export-controls">
+          {mobileControlsOpen && (
+            <div
+              className="diary-export-sheet-backdrop"
+              aria-hidden="true"
+              onClick={() => setMobileControlsOpen(false)}
+            />
+          )}
+
+          <aside
+            className={`diary-export-sidebar${mobileControlsOpen ? " is-open" : ""}`}
+            aria-label="样式与导出设置"
+          >
+            <div className="diary-export-sheet-bar">
+              <button
+                type="button"
+                className="diary-export-sheet-toggle"
+                aria-expanded={mobileControlsOpen}
+                aria-controls="diary-export-controls-panel"
+                onClick={() => setMobileControlsOpen((open) => !open)}
+              >
+                <span className="diary-export-sheet-title">
+                  <strong>样式设置</strong>
+                  <small>{mobileSummary}</small>
+                </span>
+                <span className="diary-export-sheet-chevron" aria-hidden="true">
+                  {mobileControlsOpen ? "收起 ▾" : "展开 ▴"}
+                </span>
+              </button>
+              {!mobileControlsOpen && (
+                <button
+                  type="button"
+                  className="primary diary-export-quick-download"
+                  disabled={exporting || loadingImages}
+                  onClick={() => void generateImages("download")}
+                >
+                  {exporting
+                    ? "生成中…"
+                    : options.layout === "cards" && pages.length > 1
+                      ? `下载(${pages.length})`
+                      : "下载"}
+                </button>
+              )}
+            </div>
+            {!mobileControlsOpen && (error || status) && (
+              <p
+                role={error ? "alert" : "status"}
+                className={`diary-export-sheet-status ${error ? "warning" : "diary-notice"}`}
+              >
+                {error || status}
+              </p>
+            )}
+
+            <div
+              id="diary-export-controls-panel"
+              className="diary-export-controls"
+            >
               <div className="diary-export-group">
                 <span className="diary-export-label">排版模式</span>
                 <div className="diary-export-segmented">
