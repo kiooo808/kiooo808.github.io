@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { stringify } from "yaml";
 import { DEFAULT_DIARY_VISIBILITY } from "../shared/diary";
 import type {
@@ -10,6 +10,13 @@ import type {
 } from "../shared/diary";
 import { api, send } from "./api";
 import { DiaryMarkdown } from "./DiaryMarkdown";
+import type { DiaryImageInput } from "./diary-image";
+
+const DiaryImageExport = lazy(() =>
+  import("./DiaryImageExport").then((module) => ({
+    default: module.DiaryImageExport,
+  })),
+);
 
 type ListItem = Omit<Diary, "body">;
 type CreatedInvite = { token: string; share_url: string };
@@ -79,6 +86,7 @@ export function PrivateDiaryPanel({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [created, setCreated] = useState<CreatedInvite>();
+  const [exportingImage, setExportingImage] = useState<DiaryImageInput>();
   const dirty = !!(
     editing &&
     draft &&
@@ -318,6 +326,13 @@ export function PrivateDiaryPanel({
                 >
                   导出 Markdown
                 </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setExportingImage(valueToSave())}
+                >
+                  导出图片
+                </button>
                 <button type="submit" className="primary" disabled={busy}>
                   保存日记
                 </button>
@@ -464,6 +479,7 @@ export function PrivateDiaryPanel({
                     </>
                   )}
                   <button
+                    type="button"
                     disabled={busy}
                     onClick={() =>
                       void run(async () =>
@@ -471,7 +487,18 @@ export function PrivateDiaryPanel({
                       )
                     }
                   >
-                    导出
+                    导出 MD
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () =>
+                        setExportingImage(await api<Diary>(itemUrl(item.id))),
+                      )
+                    }
+                  >
+                    导出图片
                   </button>
                 </li>
               ))}
@@ -613,6 +640,14 @@ export function PrivateDiaryPanel({
         </section>
       )}
       {tab === "views" && <VisitLog invites={invites} />}
+      {exportingImage && (
+        <Suspense fallback={null}>
+          <DiaryImageExport
+            diary={exportingImage}
+            onClose={() => setExportingImage(undefined)}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

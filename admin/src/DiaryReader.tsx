@@ -1,7 +1,13 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { DiarySummary } from "../shared/diary";
 import { api, ApiError, send } from "./api";
 import { DiaryMarkdown } from "./DiaryMarkdown";
+
+const DiaryImageExport = lazy(() =>
+  import("./DiaryImageExport").then((module) => ({
+    default: module.DiaryImageExport,
+  })),
+);
 
 type Listing = { owner: boolean; label: string; diaries: DiarySummary[] };
 type Entry = DiarySummary & { body: string };
@@ -23,6 +29,7 @@ export function takeInviteFromAddress() {
 export function DiaryReader({ initialToken }: { initialToken: string | null }) {
   const [listing, setListing] = useState<Listing>();
   const [entry, setEntry] = useState<Entry>();
+  const [exportingImage, setExportingImage] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -95,6 +102,7 @@ export function DiaryReader({ initialToken }: { initialToken: string | null }) {
   }
   function open(id: string) {
     void run(async () => {
+      setExportingImage(false);
       setEntry(await api<Entry>("/diary-share/entry/" + id));
     });
   }
@@ -164,6 +172,7 @@ export function DiaryReader({ initialToken }: { initialToken: string | null }) {
                     await send("/diary-share/logout", {});
                     setListing(undefined);
                     setEntry(undefined);
+                    setExportingImage(false);
                   })
                 }
               >
@@ -173,14 +182,26 @@ export function DiaryReader({ initialToken }: { initialToken: string | null }) {
           </div>
           {entry ? (
             <article className="diary-card diary-entry">
-              <button
-                onClick={() => {
-                  setEntry(undefined);
-                  setError("");
-                }}
-              >
-                ← 返回目录
-              </button>
+              <div className="diary-toolbar diary-entry-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEntry(undefined);
+                    setExportingImage(false);
+                    setError("");
+                  }}
+                >
+                  ← 返回目录
+                </button>
+                {listing.owner && (
+                  <button
+                    type="button"
+                    onClick={() => setExportingImage(true)}
+                  >
+                    导出图片
+                  </button>
+                )}
+              </div>
               <h1 ref={entryHeading} tabIndex={-1}>
                 {entry.title}
               </h1>
@@ -188,6 +209,14 @@ export function DiaryReader({ initialToken }: { initialToken: string | null }) {
                 {[entry.date, ...entry.tags].join(" · ")}
               </p>
               <DiaryMarkdown body={entry.body} />
+              {listing.owner && exportingImage && (
+                <Suspense fallback={null}>
+                  <DiaryImageExport
+                    diary={entry}
+                    onClose={() => setExportingImage(false)}
+                  />
+                </Suspense>
+              )}
             </article>
           ) : (
             <section className="diary-card">
