@@ -4,12 +4,14 @@ import { test } from "node:test";
 import {
   buildImageFileName,
   computeSafeExportScale,
+  computeTextSplitRanges,
   defaultDiaryImageOptions,
   DIARY_CARD_PAGE_HEIGHT,
   DIARY_CARD_WIDTH,
   formatDiaryDate,
   formatFooterDate,
   formatFooterText,
+  MAX_CANVAS_DIMENSION,
   MAX_CANVAS_PIXELS,
   paginateBlocks,
   splitLongParagraphText,
@@ -65,11 +67,12 @@ test("computeSafeExportScale yields 1080x1440 for 3:4 cards and clamps ultra-lon
   const longCard = computeSafeExportScale(DIARY_CARD_WIDTH, 1800);
   assert.equal(longCard.outputHeight, 5400);
   assert.equal(longCard.clamped, false);
-  assert.ok(longCard.longWarning?.includes("3:4 分页卡片"));
+  assert.ok(longCard.longWarning?.includes("3:4 多图卡片"));
 
   const huge = computeSafeExportScale(DIARY_CARD_WIDTH, 8000);
   assert.equal(huge.clamped, true);
   assert.ok(huge.outputWidth * huge.outputHeight <= MAX_CANVAS_PIXELS + 5000);
+  assert.ok(huge.outputHeight <= MAX_CANVAS_DIMENSION);
 });
 
 test("paginateBlocks distributes blocks cleanly across page capacities", () => {
@@ -86,7 +89,7 @@ test("paginateBlocks distributes blocks cleanly across page capacities", () => {
   assert.deepEqual(paginateBlocks([450, 50], 200, 260, 10), [[0], [1]]);
 });
 
-test("splitLongParagraphText splits long Chinese paragraphs on sentence boundaries", () => {
+test("splitLongParagraphText and computeTextSplitRanges split long text cleanly on sentence and clause boundaries", () => {
   const short = "今天天气很好。";
   assert.deepEqual(splitLongParagraphText(short, 140), [short]);
 
@@ -101,6 +104,16 @@ test("splitLongParagraphText splits long Chinese paragraphs on sentence boundari
   for (const part of parts) {
     assert.ok(part.length <= 45);
   }
+
+  const clauseLong =
+    "前半段写了很多没有句号的内容，但中间用逗号隔开，希望能优先在逗号处换行拆分，避免把词语从中间截断";
+  const clauseRanges = computeTextSplitRanges(clauseLong, 26);
+  assert.ok(clauseRanges.length >= 2);
+  assert.equal(
+    clauseRanges.map(([s, e]) => clauseLong.slice(s, e)).join(""),
+    clauseLong,
+  );
+  assert.ok(clauseLong.slice(clauseRanges[0][0], clauseRanges[0][1]).endsWith("，"));
 
   const continuous = "字".repeat(120);
   const sliced = splitLongParagraphText(continuous, 50);

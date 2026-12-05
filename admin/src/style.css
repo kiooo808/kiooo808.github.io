@@ -1144,15 +1144,18 @@ small {
 }
 .diary-export-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 290px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: minmax(0, 1fr);
   gap: 20px;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 .diary-export-stage {
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1171,6 +1174,7 @@ small {
   display: flex;
   justify-content: center;
   max-width: 100%;
+  flex-shrink: 0;
 }
 .diary-export-preview-grid {
   display: flex;
@@ -1178,6 +1182,15 @@ small {
   justify-content: center;
   gap: 22px;
   width: 100%;
+  flex-shrink: 0;
+}
+.diary-export-scale-frame {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.diary-export-scale-inner {
+  transform-origin: top left;
 }
 .diary-export-page-slot {
   display: flex;
@@ -1208,11 +1221,35 @@ small {
 .diary-export-sidebar {
   min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.diary-export-controls {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding-right: 2px;
+  padding-right: 4px;
+}
+.diary-export-footer {
+  flex-shrink: 0;
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.diary-export-footer .warning,
+.diary-export-footer .diary-notice {
+  margin: 0;
+  font-size: 12px;
+  padding: 8px 10px;
+  line-height: 1.5;
 }
 .diary-export-group {
   display: grid;
@@ -1236,6 +1273,19 @@ small {
   background: var(--soft);
   border-left: 3px solid var(--accent);
   color: var(--text);
+  display: grid;
+  gap: 8px;
+}
+.diary-export-tip p {
+  margin: 0;
+  line-height: 1.6;
+}
+.diary-export-tip-action {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-color: var(--accent);
+  color: var(--accent);
+  width: 100%;
 }
 .diary-export-segmented {
   display: grid;
@@ -1297,29 +1347,38 @@ small {
   font-size: 13px;
 }
 .diary-export-actions {
-  margin-top: auto;
-  padding-top: 8px;
   display: grid;
   gap: 8px;
 }
 .diary-export-actions button {
   width: 100%;
   font-size: 13px;
-  padding: 10px 14px;
+  padding: 9px 14px;
 }
 
 .diary-export-output {
   width: 100%;
-  border-top: 1px dashed var(--line);
-  padding-top: 16px;
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 16px;
   display: grid;
   gap: 12px;
+  flex-shrink: 0;
 }
-.diary-export-output h3 {
+.diary-export-output-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.diary-export-output-head h3 {
   margin: 0;
   font-size: 13px;
   color: var(--muted);
-  text-align: center;
+}
+.diary-export-output-head button {
+  padding: 4px 10px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .diary-export-output-list {
   display: flex;
@@ -1665,6 +1724,25 @@ small {
   opacity: 0.85;
 }
 
+.diary-export-list-chunk {
+  margin: 0;
+}
+.diary-export-list-chunk li {
+  margin: 0;
+}
+.diary-export-list-cont li {
+  list-style: none;
+}
+.diary-export-quote-chunk {
+  margin: 0;
+}
+.diary-export-quote-chunk > :first-child {
+  margin-top: 0;
+}
+.diary-export-quote-chunk > :last-child {
+  margin-bottom: 0;
+}
+
 .diary-export-measure {
   position: fixed;
   left: -99999px;
@@ -1672,6 +1750,9 @@ small {
   visibility: hidden;
   pointer-events: none;
   z-index: -1;
+}
+.diary-export-measure-slot {
+  display: flow-root;
 }
 .diary-export-measure .diary-export-card--paged,
 .diary-export-measure .diary-export-card--paged .diary-export-sheet,
@@ -1683,22 +1764,34 @@ small {
 @media (max-width: 860px) {
   .diary-export-dialog {
     height: calc(100dvh - 16px);
-    padding: 15px;
+    padding: 14px;
     border-radius: 12px;
+    gap: 12px;
   }
   .diary-export-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .diary-export-stage {
-    overflow: visible;
+    flex: 0 0 auto;
+    min-height: 220px;
+    max-height: min(46dvh, 420px);
+    overflow: auto;
     padding: 12px;
   }
   .diary-export-sidebar {
+    flex: 0 0 auto;
     overflow: visible;
   }
-  .diary-export-card {
-    max-width: 100%;
+  .diary-export-controls {
+    overflow: visible;
+    padding-right: 0;
+  }
+  .diary-export-footer {
+    padding-top: 10px;
   }
 }
 

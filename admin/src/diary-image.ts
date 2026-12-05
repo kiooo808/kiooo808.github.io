@@ -28,6 +28,7 @@ export const DIARY_CARD_WIDTH = 360;
 export const DIARY_CARD_PAGE_HEIGHT = 480;
 export const DIARY_EXPORT_PREFERRED_SCALE = 3;
 export const MAX_CANVAS_PIXELS = 15_500_000;
+export const MAX_CANVAS_DIMENSION = 16_000;
 export const WECHAT_LONG_HEIGHT_WARN_PX = 4500;
 
 export const DIARY_CARD_THEMES: ReadonlyArray<{
@@ -122,21 +123,28 @@ export function computeSafeExportScale(
 } {
   const safeWidth = Math.max(1, width);
   const safeHeight = Math.max(1, height);
+  let maxScale = preferredScale;
+  if (safeWidth * maxScale * safeHeight * maxScale > MAX_CANVAS_PIXELS) {
+    maxScale = Math.min(
+      maxScale,
+      Math.sqrt(MAX_CANVAS_PIXELS / (safeWidth * safeHeight)),
+    );
+  }
+  const maxDim = Math.max(safeWidth, safeHeight);
+  if (maxDim * maxScale > MAX_CANVAS_DIMENSION) {
+    maxScale = Math.min(maxScale, MAX_CANVAS_DIMENSION / maxDim);
+  }
   let scale = preferredScale;
   let clamped = false;
-  if (safeWidth * scale * safeHeight * scale > MAX_CANVAS_PIXELS) {
-    scale = Math.max(
-      1,
-      Math.floor(Math.sqrt(MAX_CANVAS_PIXELS / (safeWidth * safeHeight)) * 100) /
-        100,
-    );
+  if (maxScale < preferredScale) {
+    scale = Math.max(1, Math.floor(maxScale * 100) / 100);
     clamped = true;
   }
   const outputWidth = Math.round(safeWidth * scale);
   const outputHeight = Math.round(safeHeight * scale);
   const longWarning =
     outputHeight > WECHAT_LONG_HEIGHT_WARN_PX
-      ? `当前长图高约 ${outputHeight}px，微信朋友圈可能会压缩画质，建议切换为「3:4 分页卡片」或 JPEG 格式。`
+      ? `当前长图高约 ${outputHeight}px，微信朋友圈可能会压缩画质${clamped ? "，且已自动降低导出倍率以防浏览器画布超限" : ""}，建议切换为「3:4 多图卡片」或 JPG 格式。`
       : null;
   return { scale, outputWidth, outputHeight, clamped, longWarning };
 }
@@ -169,41 +177,124 @@ export function paginateBlocks(
   return pages;
 }
 
+function splitTextIntoSpans(
+  text: string,
+  pattern: RegExp,
+): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  let start = 0;
+  pattern.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const end = match.index + match[0].length;
+    if (end > start) spans.push([start, end]);
+    start = end;
+  }
+  if (start < text.length) spans.push([start, text.length]);
+  return spans;
+}
+
+function trimRange(text: string, start: number, end: number): [number, number] | null {
+  let s = start;
+  let e = end;
+  while (s < e && /\s/.test(text[s])) s++;
+  while (e > s && /\s/.test(text[e - 1])) e--;
+  return s < e ? [s, e] : null;
+}
+
+export function computeTextSplitRanges(
+  text: string,
+  maxChars = 120,
+): Array<[number, number]> {
+  const whole = trimRange(text, 0, text.length);
+  if (!whole) return [];
+  if (whole[1] - whole[0] <= maxChars) return [whole];
+
+  const primarySpans = splitTextIntoSpans(text, /[。！？!?；;\n]+/g);
+  const ranges: Array<[number, number]> = [];
+  let bufStart = -1;
+  let bufEnd = -1;
+
+  const flush = () => {
+    if (bufStart >= 0 && bufEnd > bufStart) {
+      const trimmed = trimRange(text, bufStart, bufEnd);
+      if (trimmed) ranges.push(trimmed);
+    }
+    bufStart = -1;
+    bufEnd = -1;
+  };
+
+  const pushFixed = (start: number, end: number) => {
+    let cursor = start;
+    while (cursor < end) {
+      let next = Math.min(end, cursor + maxChars);
+      if (next < end && /[A-Za-z0-9]/.test(text[next - 1]) && /[A-Za-z0-9]/.test(text[next])) {
+        const space = text.lastIndexOf(" ", next);
+        if (space > cursor + Math.floor(maxChars * 0.5)) next = space + 1;
+      }
+      const trimmed = trimRange(text, cursor, next);
+      if (trimmed) ranges.push(trimmed);
+      cursor = next;
+    }
+  };
+
+  const pushOversizedSpan = (start: number, end: number) => {
+    const slice = text.slice(start, end);
+    const clauseSpans = splitTextIntoSpans(slice, /[，,、：:]+/g);
+    let cStart = -1;
+    let cEnd = -1;
+    const flushClause = () => {
+      if (cStart >= 0 && cEnd > cStart) {
+        const trimmed = trimRange(text, cStart, cEnd);
+        if (trimmed) ranges.push(trimmed);
+      }
+      cStart = -1;
+      cEnd = -1;
+    };
+    for (const [relS, relE] of clauseSpans) {
+      const s = start + relS;
+      const e = start + relE;
+      if (e - s > maxChars) {
+        flushClause();
+        pushFixed(s, e);
+        continue;
+      }
+      if (cStart >= 0 && e - cStart > maxChars) {
+        flushClause();
+        cStart = s;
+        cEnd = e;
+      } else {
+        if (cStart < 0) cStart = s;
+        cEnd = e;
+      }
+    }
+    flushClause();
+  };
+
+  for (const [s, e] of primarySpans) {
+    if (e - s > maxChars) {
+      flush();
+      pushOversizedSpan(s, e);
+      continue;
+    }
+    if (bufStart >= 0 && e - bufStart > maxChars) {
+      flush();
+      bufStart = s;
+      bufEnd = e;
+    } else {
+      if (bufStart < 0) bufStart = s;
+      bufEnd = e;
+    }
+  }
+  flush();
+  return ranges;
+}
+
 export function splitLongParagraphText(
   text: string,
   maxChars = 150,
 ): string[] {
-  const trimmed = text.trim();
-  if (trimmed.length <= maxChars) return trimmed ? [trimmed] : [];
-  const sentences = trimmed
-    .split(/(?<=[。！？!?；;\n])/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const chunks: string[] = [];
-  let buffer = "";
-
-  const pushOversized = (segment: string) => {
-    for (let start = 0; start < segment.length; start += maxChars) {
-      chunks.push(segment.slice(start, start + maxChars));
-    }
-  };
-
-  for (const sentence of sentences) {
-    if (sentence.length > maxChars) {
-      if (buffer) {
-        chunks.push(buffer);
-        buffer = "";
-      }
-      pushOversized(sentence);
-      continue;
-    }
-    if (buffer && buffer.length + sentence.length > maxChars) {
-      chunks.push(buffer);
-      buffer = sentence;
-    } else {
-      buffer += sentence;
-    }
-  }
-  if (buffer) chunks.push(buffer);
-  return chunks;
+  return computeTextSplitRanges(text, maxChars).map(([start, end]) =>
+    text.slice(start, end),
+  );
 }

@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -10,6 +11,7 @@ import { createPortal } from "react-dom";
 import {
   buildImageFileName,
   computeSafeExportScale,
+  computeTextSplitRanges,
   defaultDiaryImageOptions,
   DIARY_CARD_PAGE_HEIGHT,
   DIARY_CARD_THEMES,
@@ -37,9 +39,29 @@ type GeneratedImage = {
   height: number;
 };
 
+type InlineWrapper = {
+  tag: string;
+  attrs: Array<[string, string]>;
+};
+
+type InlineRun = {
+  text: string;
+  wrappers: InlineWrapper[];
+};
+
+type InlineSegment =
+  | { kind: "image"; element: HTMLImageElement }
+  | { kind: "runs"; runs: InlineRun[] };
+
 const BLOCK_GAP = 10;
-const CARD_INNER_USABLE_HEIGHT = 398;
-const CARD_PAGE_BUFFER = 14;
+// 480px card - 36px outer padding - 2px sheet border - 40px sheet padding = 402px
+const CARD_SHEET_INNER_HEIGHT = 402;
+const CARD_FOOTER_GAP = 10;
+const CARD_PAGE_BUFFER = 6;
+const MAX_BLOCK_CHARS = 120;
+const MAX_PRE_VISUAL_LINES = 8;
+const PRE_CHARS_PER_LINE = 34;
+const MAX_TABLE_ROWS_PER_CHUNK = 4;
 
 function themeOuterBackground(theme: DiaryCardTheme): string {
   return (
@@ -56,6 +78,357 @@ function readBlobAsDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+function sameWrapper(a: InlineWrapper, b: InlineWrapper): boolean {
+  if (a.tag !== b.tag || a.attrs.length !== b.attrs.length) return false;
+  for (let i = 0; i < a.attrs.length; i++) {
+    if (a.attrs[i][0] !== b.attrs[i][0] || a.attrs[i][1] !== b.attrs[i][1]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function createWrapperElement(wrapper: InlineWrapper): HTMLElement {
+  const el = document.createElement(wrapper.tag);
+  for (const [name, value] of wrapper.attrs) {
+    el.setAttribute(name, value);
+  }
+  return el;
+}
+
+function collectInlineSegments(container: Node): InlineSegment[] {
+  const segments: InlineSegment[] = [];
+  let currentRuns: InlineRun[] = [];
+
+  const flushRuns = () => {
+    if (currentRuns.length > 0) {
+      segments.push({ kind: "runs", runs: currentRuns });
+      currentRuns = [];
+    }
+  };
+
+  const walk = (node: Node, wrappers: InlineWrapper[]) => {
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const text = child.textContent || "";
+        if (text) currentRuns.push({ text, wrappers });
+        continue;
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      const el = child as HTMLElement;
+      const tag = el.tagName.toLowerCase();
+      if (tag === "br") {
+        flushRuns();
+        continue;
+      }
+      if (tag === "img") {
+        flushRuns();
+        segments.push({
+          kind: "image",
+          element: el.cloneNode(true) as HTMLImageElement,
+        });
+        continue;
+      }
+      const attrs = Array.from(el.attributes).map(
+        (attr) => [attr.name, attr.value] as [string, string],
+      );
+      walk(el, [...wrappers, { tag, attrs }]);
+    }
+  };
+
+  walk(container, []);
+  flushRuns();
+  return segments;
+}
+
+function buildElementFromRunsRange(
+  tagName: "p" | "li",
+  runs: InlineRun[],
+  rangeStart: number,
+  rangeEnd: number,
+): HTMLElement {
+  const root = document.createElement(tagName);
+  const stackWrappers: InlineWrapper[] = [];
+  const stackNodes: HTMLElement[] = [root];
+  let offset = 0;
+
+  for (const run of runs) {
+    const runStart = offset;
+    const runEnd = offset + run.text.length;
+    offset = runEnd;
+    if (runEnd <= rangeStart || runStart >= rangeEnd) continue;
+    const sliceStart = Math.max(0, rangeStart - runStart);
+    const sliceEnd = Math.min(run.text.length, rangeEnd - runStart);
+    const slice = run.text.slice(sliceStart, sliceEnd);
+    if (!slice) continue;
+
+    let common = 0;
+    while (
+      common < stackWrappers.length &&
+      common < run.wrappers.length &&
+      sameWrapper(stackWrappers[common], run.wrappers[common])
+    ) {
+      common++;
+    }
+    stackWrappers.length = common;
+    stackNodes.length = common + 1;
+
+    for (let i = common; i < run.wrappers.length; i++) {
+      const wrapperEl = createWrapperElement(run.wrappers[i]);
+      stackNodes[stackNodes.length - 1].appendChild(wrapperEl);
+      stackWrappers.push(run.wrappers[i]);
+      stackNodes.push(wrapperEl);
+    }
+    stackNodes[stackNodes.length - 1].appendChild(
+      document.createTextNode(slice),
+    );
+  }
+  return root;
+}
+
+function splitInlineRunsToElements(
+  tagName: "p" | "li",
+  runs: InlineRun[],
+  maxChars: number,
+): HTMLElement[] {
+  const fullText = runs.map((run) => run.text).join("");
+  const ranges = computeTextSplitRanges(fullText, maxChars);
+  return ranges.map(([start, end]) =>
+    buildElementFromRunsRange(tagName, runs, start, end),
+  );
+}
+
+function splitInlineContainerToParagraphs(
+  container: Node,
+  maxChars: number,
+): string[] {
+  const blocks: string[] = [];
+  for (const segment of collectInlineSegments(container)) {
+    if (segment.kind === "image") {
+      const p = document.createElement("p");
+      p.appendChild(segment.element);
+      blocks.push(p.outerHTML);
+      continue;
+    }
+    for (const p of splitInlineRunsToElements("p", segment.runs, maxChars)) {
+      blocks.push(p.outerHTML);
+    }
+  }
+  return blocks;
+}
+
+function splitPreElement(pre: HTMLElement): string[] {
+  const raw = (pre.textContent || "").replace(/\r\n/g, "\n");
+  const lines = raw.split("\n");
+  const expanded: string[] = [];
+  const maxSingleLineChars = PRE_CHARS_PER_LINE * MAX_PRE_VISUAL_LINES;
+  for (const line of lines) {
+    if (line.length <= maxSingleLineChars) {
+      expanded.push(line);
+    } else {
+      for (let i = 0; i < line.length; i += maxSingleLineChars) {
+        expanded.push(line.slice(i, i + maxSingleLineChars));
+      }
+    }
+  }
+  const chunks: string[] = [];
+  let buf: string[] = [];
+  let visualLines = 0;
+  const flush = () => {
+    if (!buf.length) return;
+    const preEl = document.createElement("pre");
+    const codeEl = document.createElement("code");
+    codeEl.textContent = buf.join("\n");
+    preEl.appendChild(codeEl);
+    chunks.push(preEl.outerHTML);
+    buf = [];
+    visualLines = 0;
+  };
+  for (const line of expanded) {
+    const cost = Math.max(1, Math.ceil(line.length / PRE_CHARS_PER_LINE));
+    if (buf.length > 0 && visualLines + cost > MAX_PRE_VISUAL_LINES) {
+      flush();
+    }
+    buf.push(line);
+    visualLines += cost;
+  }
+  flush();
+  return chunks.length ? chunks : [pre.outerHTML];
+}
+
+function splitTableElement(table: HTMLElement): string[] {
+  const thead = table.querySelector("thead");
+  const bodyRows = Array.from(
+    table.querySelectorAll("tbody > tr"),
+  );
+  const rows = bodyRows.length
+    ? bodyRows
+    : Array.from(table.querySelectorAll("tr")).filter(
+        (tr) => !thead || !thead.contains(tr),
+      );
+  if (rows.length <= MAX_TABLE_ROWS_PER_CHUNK) return [table.outerHTML];
+  const chunks: string[] = [];
+  for (let i = 0; i < rows.length; i += MAX_TABLE_ROWS_PER_CHUNK) {
+    const nextTable = document.createElement("table");
+    if (thead) nextTable.appendChild(thead.cloneNode(true));
+    const tbody = document.createElement("tbody");
+    for (const row of rows.slice(i, i + MAX_TABLE_ROWS_PER_CHUNK)) {
+      tbody.appendChild(row.cloneNode(true));
+    }
+    nextTable.appendChild(tbody);
+    chunks.push(nextTable.outerHTML);
+  }
+  return chunks;
+}
+
+const BLOCK_CHILD_TAGS = new Set([
+  "P",
+  "UL",
+  "OL",
+  "BLOCKQUOTE",
+  "PRE",
+  "TABLE",
+  "HR",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "DETAILS",
+]);
+
+function splitListElement(list: HTMLElement, maxChars: number): string[] {
+  const tag = list.tagName === "OL" ? "ol" : "ul";
+  const baseStart =
+    tag === "ol" ? Number(list.getAttribute("start") || "1") || 1 : 1;
+  const items = Array.from(list.children).filter(
+    (child): child is HTMLElement => child.tagName === "LI",
+  );
+  if (!items.length) return [list.outerHTML];
+
+  const blocks: string[] = [];
+  items.forEach((item, index) => {
+    const hasNestedBlocks = Array.from(item.children).some((child) =>
+      BLOCK_CHILD_TAGS.has(child.tagName),
+    );
+    const liChunks: HTMLElement[] = [];
+    if (!hasNestedBlocks) {
+      for (const segment of collectInlineSegments(item)) {
+        if (segment.kind === "image") {
+          const li = document.createElement("li");
+          li.appendChild(segment.element);
+          liChunks.push(li);
+        } else {
+          liChunks.push(
+            ...splitInlineRunsToElements("li", segment.runs, maxChars),
+          );
+        }
+      }
+    } else {
+      const innerHtmlBlocks = collectSplitBlocksFromNodes(
+        item.childNodes,
+        maxChars,
+      );
+      for (const html of innerHtmlBlocks) {
+        const li = document.createElement("li");
+        li.innerHTML = html;
+        liChunks.push(li);
+      }
+    }
+    if (!liChunks.length) {
+      liChunks.push(item.cloneNode(true) as HTMLElement);
+    }
+    liChunks.forEach((li, chunkIdx) => {
+      const wrapper = document.createElement(tag);
+      wrapper.className =
+        chunkIdx === 0
+          ? "diary-export-list-chunk"
+          : "diary-export-list-chunk diary-export-list-cont";
+      if (tag === "ol" && chunkIdx === 0) {
+        wrapper.setAttribute("start", String(baseStart + index));
+      }
+      wrapper.appendChild(li);
+      blocks.push(wrapper.outerHTML);
+    });
+  });
+  return blocks;
+}
+
+function collectSplitBlocksFromNodes(
+  nodes: NodeListOf<ChildNode> | ChildNode[],
+  maxChars: number,
+): string[] {
+  const blocks: string[] = [];
+  for (const node of Array.from(nodes)) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent?.trim();
+      if (!text) continue;
+      for (const part of splitLongParagraphText(text, maxChars)) {
+        const p = document.createElement("p");
+        p.textContent = part;
+        blocks.push(p.outerHTML);
+      }
+      continue;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) continue;
+    const element = node as HTMLElement;
+    const tag = element.tagName;
+    if (tag === "P") {
+      blocks.push(...splitInlineContainerToParagraphs(element, maxChars));
+      continue;
+    }
+    if (tag === "UL" || tag === "OL") {
+      blocks.push(...splitListElement(element, maxChars));
+      continue;
+    }
+    if (tag === "BLOCKQUOTE") {
+      const inner = collectSplitBlocksFromNodes(
+        element.childNodes,
+        Math.max(90, maxChars - 16),
+      );
+      if (!inner.length) {
+        blocks.push(element.outerHTML);
+      } else {
+        for (const html of inner) {
+          const bq = document.createElement("blockquote");
+          bq.className = "diary-export-quote-chunk";
+          bq.innerHTML = html;
+          blocks.push(bq.outerHTML);
+        }
+      }
+      continue;
+    }
+    if (tag === "PRE") {
+      blocks.push(...splitPreElement(element));
+      continue;
+    }
+    if (tag === "TABLE") {
+      blocks.push(...splitTableElement(element));
+      continue;
+    }
+    if (tag === "DETAILS") {
+      const summary = element.querySelector(":scope > summary");
+      const restNodes = Array.from(element.childNodes).filter(
+        (child) => child !== summary,
+      );
+      if (summary) {
+        const p = document.createElement("p");
+        const strong = document.createElement("strong");
+        strong.textContent = summary.textContent?.trim() || "";
+        if (strong.textContent) {
+          p.appendChild(strong);
+          blocks.push(p.outerHTML);
+        }
+      }
+      blocks.push(...collectSplitBlocksFromNodes(restNodes, maxChars));
+      continue;
+    }
+    blocks.push(element.outerHTML);
+  }
+  return blocks;
+}
+
 function buildHtmlBlocks(
   body: string,
   imageDataUrls: Record<string, string>,
@@ -65,37 +438,54 @@ function buildHtmlBlocks(
     exportMode: true,
     imageDataUrls,
   });
+  if (splitParagraphs) {
+    return collectSplitBlocksFromNodes(fragment.childNodes, MAX_BLOCK_CHARS);
+  }
   const blocks: string[] = [];
   for (const node of Array.from(fragment.childNodes)) {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent?.trim();
       if (!text) continue;
-      const parts = splitParagraphs ? splitLongParagraphText(text) : [text];
-      for (const part of parts) {
-        const p = document.createElement("p");
-        p.textContent = part;
-        blocks.push(p.outerHTML);
-      }
+      const p = document.createElement("p");
+      p.textContent = text;
+      blocks.push(p.outerHTML);
       continue;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) continue;
-    const element = node as HTMLElement;
-    if (
-      splitParagraphs &&
-      element.tagName === "P" &&
-      element.childElementCount === 0 &&
-      (element.textContent || "").trim().length > 140
-    ) {
-      for (const part of splitLongParagraphText(element.textContent || "", 140)) {
-        const p = document.createElement("p");
-        p.textContent = part;
-        blocks.push(p.outerHTML);
-      }
-      continue;
-    }
-    blocks.push(element.outerHTML);
+    blocks.push((node as HTMLElement).outerHTML);
   }
   return blocks;
+}
+
+function ScaledCardFrame({
+  scale,
+  naturalHeight,
+  children,
+}: {
+  scale: number;
+  naturalHeight: number;
+  children: ReactNode;
+}) {
+  const scaled = scale < 0.999;
+  const width = scaled
+    ? Math.round(DIARY_CARD_WIDTH * scale)
+    : DIARY_CARD_WIDTH;
+  const height =
+    scaled && naturalHeight > 0 ? Math.ceil(naturalHeight * scale) : undefined;
+  return (
+    <div className="diary-export-scale-frame" style={{ width, height }}>
+      <div
+        className="diary-export-scale-inner"
+        style={
+          scaled
+            ? { width: DIARY_CARD_WIDTH, transform: `scale(${scale})` }
+            : { width: DIARY_CARD_WIDTH }
+        }
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 async function waitForCardImages(node: HTMLElement): Promise<void> {
@@ -159,6 +549,7 @@ export function DiaryImageExport({
   const [loadingImages, setLoadingImages] = useState(false);
   const [imageWarning, setImageWarning] = useState("");
   const [measureVersion, setMeasureVersion] = useState(0);
+  const [previewScale, setPreviewScale] = useState(1);
   const [pages, setPages] = useState<number[][]>([[]]);
   const [longHeight, setLongHeight] = useState(0);
   const [exporting, setExporting] = useState(false);
@@ -166,6 +557,7 @@ export function DiaryImageExport({
   const [error, setError] = useState("");
   const [generated, setGenerated] = useState<GeneratedImage[]>([]);
 
+  const stageRef = useRef<HTMLDivElement>(null);
   const longCardRef = useRef<HTMLDivElement>(null);
   const pagedCardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const measureHeaderRef = useRef<HTMLDivElement>(null);
@@ -184,16 +576,49 @@ export function DiaryImageExport({
       document.querySelector<HTMLElement>(".studio") ||
       document.querySelector<HTMLElement>(".diary-reader");
     if (background) background.inert = true;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
       if (background) background.inert = false;
+      document.body.style.overflow = prevOverflow;
       document.removeEventListener("keydown", onKeyDown);
       revokeGenerated(generatedRef.current);
     };
   }, [onClose, revokeGenerated]);
+
+  // Scale the 360px preview card proportionally on narrow viewports without altering its true export width.
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const update = () => {
+      const style = getComputedStyle(stage);
+      const paddingX =
+        (parseFloat(style.paddingLeft) || 0) +
+        (parseFloat(style.paddingRight) || 0);
+      const available = Math.max(180, stage.clientWidth - paddingX);
+      const nextScale =
+        available < DIARY_CARD_WIDTH
+          ? Math.max(
+              0.5,
+              Math.floor((available / DIARY_CARD_WIDTH) * 1000) / 1000,
+            )
+          : 1;
+      setPreviewScale((prev) => (prev === nextScale ? prev : nextScale));
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    stageRef.current?.scrollTo({ top: 0 });
+  }, [options.layout]);
 
   useEffect(() => {
     let active = true;
@@ -270,12 +695,15 @@ export function DiaryImageExport({
   const showTags = options.showTags && diary.tags.length > 0;
   const showDescription = options.showDescription && !!diary.description.trim();
 
-  // Measure long card height for WeChat compression tips.
+  // Measure long card height for WeChat compression tips and responsive preview frame height.
   useLayoutEffect(() => {
     if (options.layout !== "long") return;
     const node = longCardRef.current;
     if (!node) return;
-    const update = () => setLongHeight(node.offsetHeight);
+    const update = () => {
+      const next = Math.ceil(node.offsetHeight);
+      if (next > 0) setLongHeight((prev) => (prev === next ? prev : next));
+    };
     update();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
@@ -286,26 +714,37 @@ export function DiaryImageExport({
   // Measure block heights for 3:4 auto-pagination.
   useLayoutEffect(() => {
     if (options.layout !== "cards") return;
-    const headerHeight = measureHeaderRef.current?.offsetHeight || 0;
-    const contHeaderHeight = measureContHeaderRef.current?.offsetHeight || 0;
-    const footerHeight = measureFooterRef.current?.offsetHeight || 0;
+    const headerHeight = Math.ceil(
+      measureHeaderRef.current?.getBoundingClientRect().height || 0,
+    );
+    const contHeaderHeight = Math.ceil(
+      measureContHeaderRef.current?.getBoundingClientRect().height || 0,
+    );
+    const footerHeight = Math.ceil(
+      measureFooterRef.current?.getBoundingClientRect().height || 0,
+    );
     const container = measureBlocksRef.current;
     if (!container) {
       setPages([[]]);
       return;
     }
-    const heights = Array.from(container.children).map(
-      (child) => (child as HTMLElement).offsetHeight,
+    const heights = Array.from(container.children).map((child) =>
+      Math.ceil((child as HTMLElement).getBoundingClientRect().height),
     );
     const firstCapacity = Math.max(
-      96,
-      CARD_INNER_USABLE_HEIGHT - headerHeight - footerHeight - CARD_PAGE_BUFFER,
+      80,
+      CARD_SHEET_INNER_HEIGHT -
+        headerHeight -
+        footerHeight -
+        CARD_FOOTER_GAP -
+        CARD_PAGE_BUFFER,
     );
     const nextCapacity = Math.max(
-      140,
-      CARD_INNER_USABLE_HEIGHT -
+      120,
+      CARD_SHEET_INNER_HEIGHT -
         contHeaderHeight -
         footerHeight -
+        CARD_FOOTER_GAP -
         CARD_PAGE_BUFFER,
     );
     setPages(paginateBlocks(heights, firstCapacity, nextCapacity, BLOCK_GAP));
@@ -325,15 +764,21 @@ export function DiaryImageExport({
   useEffect(() => {
     if (options.layout !== "cards") return;
     const container = measureBlocksRef.current;
-    if (!container || !container.querySelector("img")) return;
     let active = true;
-    void waitForCardImages(container).then(() => {
+    const tasks: Promise<unknown>[] = [];
+    if (container && container.querySelector("img")) {
+      tasks.push(waitForCardImages(container));
+    } else if (document.fonts?.ready) {
+      tasks.push(document.fonts.ready.catch(() => {}));
+    }
+    if (!tasks.length) return;
+    void Promise.all(tasks).then(() => {
       if (active) setMeasureVersion((v) => v + 1);
     });
     return () => {
       active = false;
     };
-  }, [options.layout, pagedBlocks]);
+  }, [options.layout, options.font, pagedBlocks]);
 
   const longScaleInfo = useMemo(
     () =>
@@ -438,8 +883,8 @@ export function DiaryImageExport({
         }
         setStatus(
           results.length > 1
-            ? `已生成并下载全部 ${results.length} 张 3:4 卡片（下方也可长按单张保存）。`
-            : `已下载图片（${results[0].width}×${results[0].height}px），手机端也可在下方长按保存。`,
+            ? `已生成并下载全部 ${results.length} 张 3:4 卡片（预览区顶部也可长按单张保存）。`
+            : `已下载图片（${results[0].width}×${results[0].height}px），手机端也可在预览区顶部长按保存。`,
         );
       } else if (mode === "share") {
         const files = results.map(
@@ -453,13 +898,15 @@ export function DiaryImageExport({
           });
           setStatus("已调起系统分享。");
         } else {
-          setStatus("当前浏览器不支持直接分享文件，已生成图片供下方保存。");
+          stageRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+          setStatus("当前浏览器不支持直接分享文件，已生成图片置于预览区顶部供保存。");
         }
       } else {
+        stageRef.current?.scrollTo({ top: 0, behavior: "smooth" });
         setStatus(
           results.length > 1
-            ? `已生成 ${results.length} 张图片，可在下方长按保存到相册。`
-            : `已生成图片（${results[0].width}×${results[0].height}px），可在下方长按保存。`,
+            ? `已生成 ${results.length} 张图片，已在预览区顶部展示，可长按保存到相册。`
+            : `已生成图片（${results[0].width}×${results[0].height}px），已在预览区顶部展示，可长按保存。`,
         );
       }
     } catch (e) {
@@ -529,6 +976,7 @@ export function DiaryImageExport({
   }
 
   const cardThemeClass = `diary-export-card diary-export-theme-${options.theme} diary-export-font-${options.font}`;
+  const scaledCardWidth = Math.round(DIARY_CARD_WIDTH * previewScale);
 
   function renderHeader() {
     return (
@@ -597,7 +1045,11 @@ export function DiaryImageExport({
         </header>
 
         <div className="diary-export-workspace">
-          <div className="diary-export-stage" aria-label="图片预览区">
+          <div
+            ref={stageRef}
+            className="diary-export-stage"
+            aria-label="图片预览区"
+          >
             {loadingImages && (
               <p role="status" className="diary-export-hint">
                 正在加载日记中的私密配图…
@@ -608,26 +1060,79 @@ export function DiaryImageExport({
                 {imageWarning}
               </p>
             )}
+            {generated.length > 0 && (
+              <section
+                className="diary-export-output"
+                aria-label="已生成的图片"
+              >
+                <div className="diary-export-output-head">
+                  <h3>已生成图片（手机端可直接长按保存）</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGenerated((prev) => {
+                        revokeGenerated(prev);
+                        return [];
+                      });
+                    }}
+                  >
+                    收起
+                  </button>
+                </div>
+                <div className="diary-export-output-list">
+                  {generated.map((item) => (
+                    <figure
+                      key={item.index}
+                      className="diary-export-output-item"
+                    >
+                      <img src={item.url} alt={item.filename} />
+                      <figcaption>
+                        <span>
+                          {generated.length > 1
+                            ? `第 ${item.index + 1} 张 · `
+                            : ""}
+                          {item.width}×{item.height}px
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            triggerDownload(item.blob, item.filename)
+                          }
+                        >
+                          保存
+                        </button>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {options.layout === "long" ? (
               <div className="diary-export-preview-single">
-                <div
-                  ref={longCardRef}
-                  className={cardThemeClass}
-                  style={{ width: DIARY_CARD_WIDTH }}
+                <ScaledCardFrame
+                  scale={previewScale}
+                  naturalHeight={longHeight}
                 >
-                  <div className="diary-export-sheet">
-                    {renderHeader()}
-                    <div
-                      className="diary-export-body"
-                      dangerouslySetInnerHTML={{
-                        __html:
-                          longHtml ||
-                          '<p class="diary-export-empty">（暂无正文内容）</p>',
-                      }}
-                    />
-                    {renderFooter()}
+                  <div
+                    ref={longCardRef}
+                    className={cardThemeClass}
+                    style={{ width: DIARY_CARD_WIDTH }}
+                  >
+                    <div className="diary-export-sheet">
+                      {renderHeader()}
+                      <div
+                        className="diary-export-body"
+                        dangerouslySetInnerHTML={{
+                          __html:
+                            longHtml ||
+                            '<p class="diary-export-empty">（暂无正文内容）</p>',
+                        }}
+                      />
+                      {renderFooter()}
+                    </div>
                   </div>
-                </div>
+                </ScaledCardFrame>
               </div>
             ) : (
               <div className="diary-export-preview-grid">
@@ -635,6 +1140,7 @@ export function DiaryImageExport({
                   <div
                     key={pageIndex}
                     className="diary-export-page-slot"
+                    style={{ width: scaledCardWidth }}
                   >
                     <div className="diary-export-page-bar">
                       <span>
@@ -664,308 +1170,294 @@ export function DiaryImageExport({
                         )}
                       </div>
                     </div>
-                    <div
-                      ref={(el) => {
-                        pagedCardRefs.current[pageIndex] = el;
-                      }}
-                      className={`${cardThemeClass} diary-export-card--paged`}
-                      style={{
-                        width: DIARY_CARD_WIDTH,
-                        height: DIARY_CARD_PAGE_HEIGHT,
-                      }}
+                    <ScaledCardFrame
+                      scale={previewScale}
+                      naturalHeight={DIARY_CARD_PAGE_HEIGHT}
                     >
-                      <div className="diary-export-sheet">
-                        {pageIndex === 0 ? (
-                          renderHeader()
-                        ) : (
-                          <div className="diary-export-cont-head">
-                            <span>{titleText}</span>
-                            {dateText && <small>{dateText}</small>}
+                      <div
+                        ref={(el) => {
+                          pagedCardRefs.current[pageIndex] = el;
+                        }}
+                        className={`${cardThemeClass} diary-export-card--paged`}
+                        style={{
+                          width: DIARY_CARD_WIDTH,
+                          height: DIARY_CARD_PAGE_HEIGHT,
+                        }}
+                      >
+                        <div className="diary-export-sheet">
+                          {pageIndex === 0 ? (
+                            renderHeader()
+                          ) : (
+                            <div className="diary-export-cont-head">
+                              <span>{titleText}</span>
+                              {dateText && <small>{dateText}</small>}
+                            </div>
+                          )}
+                          <div className="diary-export-body">
+                            {blockIndices.length > 0 ? (
+                              blockIndices.map((idx) => (
+                                <div
+                                  key={idx}
+                                  className="diary-export-block"
+                                  dangerouslySetInnerHTML={{
+                                    __html: pagedBlocks[idx] || "",
+                                  }}
+                                />
+                              ))
+                            ) : pageIndex === 0 ? (
+                              <p className="diary-export-empty">
+                                （暂无正文内容）
+                              </p>
+                            ) : null}
                           </div>
-                        )}
-                        <div className="diary-export-body">
-                          {blockIndices.length > 0 ? (
-                            blockIndices.map((idx) => (
-                              <div
-                                key={idx}
-                                className="diary-export-block"
-                                dangerouslySetInnerHTML={{
-                                  __html: pagedBlocks[idx] || "",
-                                }}
-                              />
-                            ))
-                          ) : pageIndex === 0 ? (
-                            <p className="diary-export-empty">
-                              （暂无正文内容）
-                            </p>
-                          ) : null}
+                          {renderFooter(pageIndex, pages.length)}
                         </div>
-                        {renderFooter(pageIndex, pages.length)}
                       </div>
-                    </div>
+                    </ScaledCardFrame>
                   </div>
                 ))}
               </div>
             )}
-
-            {generated.length > 0 && (
-              <section
-                className="diary-export-output"
-                aria-label="已生成的图片"
-              >
-                <h3>已生成图片（手机端可直接长按保存）</h3>
-                <div className="diary-export-output-list">
-                  {generated.map((item) => (
-                    <figure key={item.index} className="diary-export-output-item">
-                      <img src={item.url} alt={item.filename} />
-                      <figcaption>
-                        <span>
-                          {generated.length > 1
-                            ? `第 ${item.index + 1} 张 · `
-                            : ""}
-                          {item.width}×{item.height}px
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            triggerDownload(item.blob, item.filename)
-                          }
-                        >
-                          保存
-                        </button>
-                      </figcaption>
-                    </figure>
-                  ))}
-                </div>
-              </section>
-            )}
           </div>
 
           <aside className="diary-export-sidebar" aria-label="样式与导出设置">
-            <div className="diary-export-group">
-              <span className="diary-export-label">排版模式</span>
-              <div className="diary-export-segmented">
-                <button
-                  type="button"
-                  aria-pressed={options.layout === "long"}
-                  onClick={() => updateOptions({ layout: "long" })}
-                >
-                  经典长图
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={options.layout === "cards"}
-                  onClick={() => updateOptions({ layout: "cards" })}
-                >
-                  3:4 多图卡片
-                </button>
-              </div>
-              {options.layout === "cards" && (
-                <small className="diary-export-meta">
-                  已自动分为 {pages.length} 张（每张 1080×1440px）
-                </small>
-              )}
-              {options.layout === "long" && longHeight > 0 && (
-                <small className="diary-export-meta">
-                  预计尺寸 {longScaleInfo.outputWidth}×
-                  {longScaleInfo.outputHeight}px
-                </small>
-              )}
-            </div>
-
-            {options.layout === "long" && longScaleInfo.longWarning && (
-              <p className="diary-export-tip">{longScaleInfo.longWarning}</p>
-            )}
-
-            <div className="diary-export-group">
-              <span className="diary-export-label">卡片配色</span>
-              <div className="diary-export-themes">
-                {DIARY_CARD_THEMES.map((theme) => (
+            <div className="diary-export-controls">
+              <div className="diary-export-group">
+                <span className="diary-export-label">排版模式</span>
+                <div className="diary-export-segmented">
                   <button
-                    key={theme.id}
                     type="button"
-                    aria-pressed={options.theme === theme.id}
-                    onClick={() => updateOptions({ theme: theme.id })}
+                    aria-pressed={options.layout === "long"}
+                    onClick={() => updateOptions({ layout: "long" })}
                   >
-                    <span
-                      className="diary-export-swatch"
-                      style={{
-                        background: theme.cardBg,
-                        borderColor: theme.swatch,
-                      }}
-                      aria-hidden="true"
-                    />
-                    {theme.label}
+                    经典长图
                   </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="diary-export-group">
-              <span className="diary-export-label">字体风格</span>
-              <div className="diary-export-segmented">
-                <button
-                  type="button"
-                  aria-pressed={options.font === "sans"}
-                  onClick={() => updateOptions({ font: "sans" })}
-                >
-                  无衬线
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={options.font === "serif"}
-                  onClick={() => updateOptions({ font: "serif" })}
-                >
-                  衬线手账
-                </button>
-              </div>
-            </div>
-
-            <div className="diary-export-group">
-              <span className="diary-export-label">顶部日期</span>
-              <div className="diary-export-segmented">
-                {(
-                  [
-                    ["date", "仅日期"],
-                    ["datetime", "含时间"],
-                    ["hidden", "隐藏"],
-                  ] as const
-                ).map(([value, label]) => (
                   <button
-                    key={value}
                     type="button"
-                    aria-pressed={options.dateStyle === value}
-                    onClick={() => updateOptions({ dateStyle: value })}
+                    aria-pressed={options.layout === "cards"}
+                    onClick={() => updateOptions({ layout: "cards" })}
                   >
-                    {label}
+                    3:4 多图卡片
                   </button>
-                ))}
+                </div>
+                {options.layout === "cards" && (
+                  <small className="diary-export-meta">
+                    已自动分为 {pages.length} 张（每张 1080×1440px）
+                  </small>
+                )}
+                {options.layout === "long" && longHeight > 0 && (
+                  <small className="diary-export-meta">
+                    预计尺寸 {longScaleInfo.outputWidth}×
+                    {longScaleInfo.outputHeight}px
+                  </small>
+                )}
               </div>
-            </div>
 
-            <div className="diary-export-group">
-              <span className="diary-export-label">展示信息</span>
-              <div className="diary-export-checks">
-                {diary.tags.length > 0 && (
+              {options.layout === "long" && longScaleInfo.longWarning && (
+                <div className="diary-export-tip">
+                  <p>{longScaleInfo.longWarning}</p>
+                  <button
+                    type="button"
+                    className="diary-export-tip-action"
+                    onClick={() => updateOptions({ layout: "cards" })}
+                  >
+                    一键切换为 3:4 多图卡片
+                  </button>
+                </div>
+              )}
+
+              <div className="diary-export-group">
+                <span className="diary-export-label">卡片配色</span>
+                <div className="diary-export-themes">
+                  {DIARY_CARD_THEMES.map((theme) => (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      aria-pressed={options.theme === theme.id}
+                      onClick={() => updateOptions({ theme: theme.id })}
+                    >
+                      <span
+                        className="diary-export-swatch"
+                        style={{
+                          background: theme.cardBg,
+                          borderColor: theme.swatch,
+                        }}
+                        aria-hidden="true"
+                      />
+                      {theme.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="diary-export-group">
+                <span className="diary-export-label">字体风格</span>
+                <div className="diary-export-segmented">
+                  <button
+                    type="button"
+                    aria-pressed={options.font === "sans"}
+                    onClick={() => updateOptions({ font: "sans" })}
+                  >
+                    无衬线
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={options.font === "serif"}
+                    onClick={() => updateOptions({ font: "serif" })}
+                  >
+                    衬线手账
+                  </button>
+                </div>
+              </div>
+
+              <div className="diary-export-group">
+                <span className="diary-export-label">顶部日期</span>
+                <div className="diary-export-segmented">
+                  {(
+                    [
+                      ["date", "仅日期"],
+                      ["datetime", "含时间"],
+                      ["hidden", "隐藏"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={options.dateStyle === value}
+                      onClick={() => updateOptions({ dateStyle: value })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="diary-export-group">
+                <span className="diary-export-label">展示信息</span>
+                <div className="diary-export-checks">
+                  {diary.tags.length > 0 && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={options.showTags}
+                        onChange={(e) =>
+                          updateOptions({ showTags: e.target.checked })
+                        }
+                      />
+                      显示标签
+                    </label>
+                  )}
+                  {diary.description.trim() && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={options.showDescription}
+                        onChange={(e) =>
+                          updateOptions({ showDescription: e.target.checked })
+                        }
+                      />
+                      显示简介
+                    </label>
+                  )}
                   <label>
                     <input
                       type="checkbox"
-                      checked={options.showTags}
+                      checked={options.showFooter}
                       onChange={(e) =>
-                        updateOptions({ showTags: e.target.checked })
+                        updateOptions({ showFooter: e.target.checked })
                       }
                     />
-                    显示标签
+                    显示底部落款
                   </label>
-                )}
-                {diary.description.trim() && (
-                  <label>
+                </div>
+                {options.showFooter && (
+                  <label className="diary-export-sig-field">
+                    落款署名（自动附带日期）
                     <input
-                      type="checkbox"
-                      checked={options.showDescription}
+                      type="text"
+                      maxLength={40}
+                      value={options.signature}
+                      placeholder="kio"
                       onChange={(e) =>
-                        updateOptions({ showDescription: e.target.checked })
+                        updateOptions({ signature: e.target.value })
                       }
                     />
-                    显示简介
                   </label>
                 )}
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={options.showFooter}
-                    onChange={(e) =>
-                      updateOptions({ showFooter: e.target.checked })
-                    }
-                  />
-                  显示底部落款
-                </label>
               </div>
-              {options.showFooter && (
-                <label className="diary-export-sig-field">
-                  落款署名（自动附带日期）
-                  <input
-                    type="text"
-                    maxLength={40}
-                    value={options.signature}
-                    placeholder="kio"
-                    onChange={(e) =>
-                      updateOptions({ signature: e.target.value })
-                    }
-                  />
-                </label>
-              )}
-            </div>
 
-            <div className="diary-export-group">
-              <span className="diary-export-label">导出格式</span>
-              <div className="diary-export-segmented">
-                <button
-                  type="button"
-                  aria-pressed={options.format === "png"}
-                  onClick={() => updateOptions({ format: "png" })}
-                >
-                  PNG 高清
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={options.format === "jpeg"}
-                  onClick={() => updateOptions({ format: "jpeg" })}
-                >
-                  JPG 轻量
-                </button>
+              <div className="diary-export-group">
+                <span className="diary-export-label">导出格式</span>
+                <div className="diary-export-segmented">
+                  <button
+                    type="button"
+                    aria-pressed={options.format === "png"}
+                    onClick={() => updateOptions({ format: "png" })}
+                  >
+                    PNG 高清
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={options.format === "jpeg"}
+                    onClick={() => updateOptions({ format: "jpeg" })}
+                  >
+                    JPG 轻量
+                  </button>
+                </div>
               </div>
             </div>
 
-            {error && (
-              <p role="alert" className="warning">
-                {error}
-              </p>
-            )}
-            {status && (
-              <p role="status" className="diary-notice">
-                {status}
-              </p>
-            )}
+            <div className="diary-export-footer">
+              {error && (
+                <p role="alert" className="warning">
+                  {error}
+                </p>
+              )}
+              {status && (
+                <p role="status" className="diary-notice">
+                  {status}
+                </p>
+              )}
 
-            <div className="diary-export-actions">
-              <button
-                type="button"
-                className="primary"
-                disabled={exporting || loadingImages}
-                onClick={() => void generateImages("download")}
-              >
-                {exporting
-                  ? "生成中…"
-                  : options.layout === "cards" && pages.length > 1
-                    ? `下载全部（${pages.length} 张）`
-                    : "下载图片"}
-              </button>
-              {options.layout === "long" && canCopyImage() && (
+              <div className="diary-export-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={exporting || loadingImages}
+                  onClick={() => void generateImages("download")}
+                >
+                  {exporting
+                    ? "生成中…"
+                    : options.layout === "cards" && pages.length > 1
+                      ? `下载全部（${pages.length} 张）`
+                      : "下载图片"}
+                </button>
+                {options.layout === "long" && canCopyImage() && (
+                  <button
+                    type="button"
+                    disabled={exporting || loadingImages}
+                    onClick={() => void copyNodeImage(longCardRef.current)}
+                  >
+                    复制图片到剪贴板
+                  </button>
+                )}
+                {canShareFiles() && (
+                  <button
+                    type="button"
+                    disabled={exporting || loadingImages}
+                    onClick={() => void generateImages("share")}
+                  >
+                    系统分享
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={exporting || loadingImages}
-                  onClick={() => void copyNodeImage(longCardRef.current)}
+                  onClick={() => void generateImages("preview")}
                 >
-                  复制图片到剪贴板
+                  生成长按保存图
                 </button>
-              )}
-              {canShareFiles() && (
-                <button
-                  type="button"
-                  disabled={exporting || loadingImages}
-                  onClick={() => void generateImages("share")}
-                >
-                  系统分享
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={exporting || loadingImages}
-                onClick={() => void generateImages("preview")}
-              >
-                生成长按保存图
-              </button>
+              </div>
             </div>
           </aside>
         </div>
@@ -979,14 +1471,25 @@ export function DiaryImageExport({
           >
             <div className={`${cardThemeClass} diary-export-card--paged`}>
               <div className="diary-export-sheet">
-                <div ref={measureHeaderRef}>{renderHeader()}</div>
-                <div ref={measureContHeaderRef}>
+                <div
+                  ref={measureHeaderRef}
+                  className="diary-export-measure-slot"
+                >
+                  {renderHeader()}
+                </div>
+                <div
+                  ref={measureContHeaderRef}
+                  className="diary-export-measure-slot"
+                >
                   <div className="diary-export-cont-head">
                     <span>{titleText}</span>
                     {dateText && <small>{dateText}</small>}
                   </div>
                 </div>
-                <div ref={measureFooterRef}>
+                <div
+                  ref={measureFooterRef}
+                  className="diary-export-measure-slot"
+                >
                   {renderFooter(0, 2)}
                 </div>
                 <div
