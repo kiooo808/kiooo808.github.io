@@ -461,6 +461,21 @@ function sharedEntry(row: DiaryRow) {
   });
 }
 
+function parseMaxViews(value: unknown) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1)
+    throw new HttpError(400, "查看次数上限须为正整数。");
+  return value;
+}
+
+function parseExpiresAt(value: unknown, at: string) {
+  if (value === null || value === undefined) return null;
+  const expiryMs = typeof value === "string" ? Date.parse(value) : NaN;
+  if (!Number.isFinite(expiryMs) || expiryMs <= Date.parse(at))
+    throw new HttpError(400, "过期时间须晚于当前时间。");
+  return new Date(expiryMs).toISOString();
+}
+
 async function diaryInvites(request: Request, env: Env, url: URL) {
   const at = now();
   if (url.pathname === invites && request.method === "GET") {
@@ -498,22 +513,8 @@ async function diaryInvites(request: Request, env: Env, url: URL) {
         .first())
     )
       throw new HttpError(400, "所选日记必须处于允许受邀查看的状态。");
-    const maxViews: unknown = value.max_views ?? null;
-    if (
-      maxViews !== null &&
-      (typeof maxViews !== "number" ||
-        !Number.isSafeInteger(maxViews) ||
-        maxViews < 1)
-    )
-      throw new HttpError(400, "查看次数上限须为正整数。");
-    const expiry: unknown = value.expires_at ?? null;
-    const expiryMs = typeof expiry === "string" ? Date.parse(expiry) : NaN;
-    if (
-      expiry !== null &&
-      (!Number.isFinite(expiryMs) || expiryMs <= Date.parse(at))
-    )
-      throw new HttpError(400, "过期时间须晚于当前时间。");
-    const expiresAt = expiry === null ? null : new Date(expiryMs).toISOString();
+    const maxViews = parseMaxViews(value.max_views);
+    const expiresAt = parseExpiresAt(value.expires_at, at);
     const id = crypto.randomUUID();
     const token = b64(crypto.getRandomValues(new Uint8Array(24)));
     const hint = token.slice(0, 6);
@@ -552,12 +553,30 @@ async function diaryInvites(request: Request, env: Env, url: URL) {
         .run();
     } else if (request.method === "PATCH") {
       const value = await jsonBody(request, 4096);
-      if (typeof value?.revoked !== "boolean")
-        throw new HttpError(400, "请选择吊销或恢复邀请。");
+      if (!value || typeof value !== "object" || Array.isArray(value))
+        throw new HttpError(400, "请求格式不正确。");
+      const updates: string[] = [];
+      const params: unknown[] = [];
+      if ("revoked" in value) {
+        if (typeof value.revoked !== "boolean")
+          throw new HttpError(400, "请选择吊销或恢复邀请。");
+        updates.push("revoked=?");
+        params.push(Number(value.revoked));
+      }
+      if ("expires_at" in value) {
+        updates.push("expires_at=?");
+        params.push(parseExpiresAt(value.expires_at, at));
+      }
+      if ("max_views" in value) {
+        updates.push("max_views=?");
+        params.push(parseMaxViews(value.max_views));
+      }
+      if (!updates.length)
+        throw new HttpError(400, "请提供要修改的邀请设置。");
       result = await env.DB.prepare(
-        "UPDATE diary_invites SET revoked=? WHERE id=?",
+        "UPDATE diary_invites SET " + updates.join(",") + " WHERE id=?",
       )
-        .bind(Number(value.revoked), id)
+        .bind(...params, id)
         .run();
     }
     if (result) {

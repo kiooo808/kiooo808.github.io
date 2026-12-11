@@ -1094,7 +1094,8 @@ small {
   border-radius: 8px;
 }
 .diary-checkboxes label { display: flex; gap: 8px; align-items: center; }
-.diary-secret, .diary-notice { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.diary-secret, .diary-notice, .diary-invite-edit { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.diary-invite-edit { flex: 1 0 100%; }
 .diary-secret { display: grid; gap: 9px; margin-block: 16px; }
 .diary-secret :is(h3, p) { margin: 0; }
 .diary-table { overflow: auto; margin-top: 12px; }

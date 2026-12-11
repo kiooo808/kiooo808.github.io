@@ -86,6 +86,7 @@ export function PrivateDiaryPanel({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [created, setCreated] = useState<CreatedInvite>();
+  const [editingInviteId, setEditingInviteId] = useState<string>();
   const [exportingImage, setExportingImage] = useState<DiaryImageInput>();
   const dirty = !!(
     editing &&
@@ -150,6 +151,7 @@ export function PrivateDiaryPanel({
     setEditing(false);
     setTab(next);
     setCreated(undefined);
+    setEditingInviteId(undefined);
     void run(async () => {
       if (next === "entries") await loadEntries(archived);
       if (next === "invites") await loadEntries(false);
@@ -604,6 +606,18 @@ export function PrivateDiaryPanel({
                   )}
                 </div>
                 <button
+                  type="button"
+                  disabled={busy}
+                  aria-expanded={editingInviteId === invite.id}
+                  onClick={() =>
+                    setEditingInviteId((current) =>
+                      current === invite.id ? undefined : invite.id,
+                    )
+                  }
+                >
+                  {editingInviteId === invite.id ? "收起" : "修改有效期"}
+                </button>
+                <button
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
@@ -628,12 +642,34 @@ export function PrivateDiaryPanel({
                         method: "DELETE",
                       });
                       setCreated(undefined);
+                      setEditingInviteId((current) =>
+                        current === invite.id ? undefined : current,
+                      );
                       await loadInvites();
                     });
                   }}
                 >
                   删除
                 </button>
+                {editingInviteId === invite.id && (
+                  <InviteEditForm
+                    invite={invite}
+                    busy={busy}
+                    onCancel={() => setEditingInviteId(undefined)}
+                    onSave={(patchData) =>
+                      run(async () => {
+                        await send(
+                          "/diary-invites/" + invite.id,
+                          patchData,
+                          "PATCH",
+                        );
+                        setEditingInviteId(undefined);
+                        await loadInvites();
+                        setNotice("邀请有效期已更新。");
+                      })
+                    }
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -649,6 +685,115 @@ export function PrivateDiaryPanel({
         </Suspense>
       )}
     </section>
+  );
+}
+
+function InviteEditForm({
+  invite,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  invite: DiaryInvite;
+  busy: boolean;
+  onSave: (patch: {
+    expires_at?: string | null;
+    max_views?: number | null;
+  }) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [expiryMode, setExpiryMode] = useState<"keep" | "days" | "never">(
+    invite.status === "expired" ? "days" : "keep",
+  );
+  const [days, setDays] = useState("7");
+  const [maxViews, setMaxViews] = useState(
+    invite.max_views ? String(invite.max_views) : "",
+  );
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const patchData: {
+      expires_at?: string | null;
+      max_views?: number | null;
+    } = {};
+    if (expiryMode === "never") {
+      patchData.expires_at = null;
+    } else if (expiryMode === "days") {
+      patchData.expires_at = new Date(
+        Date.now() + Number(days) * 86400000,
+      ).toISOString();
+    }
+    const nextMaxViews = maxViews.trim() ? Number(maxViews) : null;
+    if (nextMaxViews !== invite.max_views) {
+      patchData.max_views = nextMaxViews;
+    }
+    if (!Object.keys(patchData).length) {
+      onCancel();
+      return;
+    }
+    void onSave(patchData);
+  }
+
+  return (
+    <form className="diary-form diary-invite-edit" onSubmit={submit}>
+      <fieldset disabled={busy} className="diary-form-fields">
+        <label>
+          有效期设置
+          <select
+            value={expiryMode}
+            onChange={(e) =>
+              setExpiryMode(e.target.value as "keep" | "days" | "never")
+            }
+          >
+            <option value="keep">
+              保持不变（
+              {invite.expires_at
+                ? "到期 " + displayTime(invite.expires_at)
+                : "长期有效"}
+              ）
+            </option>
+            <option value="days">从现在起重新计时</option>
+            <option value="never">设为长期有效</option>
+          </select>
+        </label>
+        {expiryMode === "days" && (
+          <label>
+            有效天数
+            <input
+              type="number"
+              required
+              min={1}
+              max={36525}
+              step={1}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+            />
+          </label>
+        )}
+        <label>
+          查看次数上限
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={maxViews}
+            onChange={(e) => setMaxViews(e.target.value)}
+            placeholder="留空则不限次数"
+          />
+          {invite.view_count > 0 && (
+            <small>当前已读 {invite.view_count} 次</small>
+          )}
+        </label>
+        <div className="diary-toolbar diary-full">
+          <button type="submit" className="primary" disabled={busy}>
+            保存设置
+          </button>
+          <button type="button" disabled={busy} onClick={onCancel}>
+            取消
+          </button>
+        </div>
+      </fieldset>
+    </form>
   );
 }
 

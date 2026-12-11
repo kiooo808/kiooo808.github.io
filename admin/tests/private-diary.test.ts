@@ -642,3 +642,65 @@ test("expiration applies to an already unlocked browser", async () => {
     403,
   );
 });
+
+test("expired and exhausted invites can be restored by updating expires_at and max_views", async () => {
+  const entry = await create("invite");
+  const sharing = await invite({
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    max_views: 1,
+  });
+  const cookie = await unlock(sharing.token);
+  assert.equal((await read(entry.id, cookie)).status, 200);
+  assert.equal((await read(entry.id, cookie)).status, 403);
+
+  await db
+    .prepare("UPDATE diary_invites SET expires_at=? WHERE id=?")
+    .bind("2000-01-01T00:00:00.000Z", sharing.id)
+    .run();
+
+  const patch = (data: unknown) =>
+    request("/diary-invites/" + sharing.id, {
+      cookie: owner,
+      method: "PATCH",
+      data,
+    });
+
+  // Invalid payloads are rejected.
+  assert.equal((await patch({})).status, 400);
+  assert.equal(
+    (await patch({ expires_at: "2000-01-01T00:00:00.000Z" })).status,
+    400,
+  );
+  assert.equal((await patch({ max_views: 0 })).status, 400);
+  assert.equal((await patch({ max_views: "2" })).status, 400);
+
+  // Extending expiration alone leaves it exhausted until max_views is raised.
+  const future = new Date(Date.now() + 86_400_000).toISOString();
+  assert.equal((await patch({ expires_at: future })).status, 204);
+  let [row] = (await (
+    await request("/diary-invites", { cookie: owner })
+  ).json()) as DiaryInvite[];
+  assert.equal(row.expires_at, future);
+  assert.equal(row.status, "exhausted");
+
+  // Raising max_views restores access for the original token.
+  assert.equal((await patch({ max_views: 2 })).status, 204);
+  [row] = (await (
+    await request("/diary-invites", { cookie: owner })
+  ).json()) as DiaryInvite[];
+  assert.equal(row.status, "active");
+  assert.equal((await read(entry.id, await unlock(sharing.token))).status, 200);
+
+  // Clearing both limits makes it permanent and unlimited.
+  assert.equal(
+    (await patch({ expires_at: null, max_views: null })).status,
+    204,
+  );
+  [row] = (await (
+    await request("/diary-invites", { cookie: owner })
+  ).json()) as DiaryInvite[];
+  assert.equal(row.expires_at, null);
+  assert.equal(row.max_views, null);
+  assert.equal(row.status, "active");
+  assert.equal((await read(entry.id, await unlock(sharing.token))).status, 200);
+});
