@@ -704,3 +704,147 @@ test("expired and exhausted invites can be restored by updating expires_at and m
   assert.equal(row.status, "active");
   assert.equal((await read(entry.id, await unlock(sharing.token))).status, 200);
 });
+
+test("visitor access failures return specific reasons instead of generic errors", async () => {
+  const shared = await create("invite", "Shared diary");
+  const other = await create("invite", "Other diary");
+  const ownerOnly = await create("owner", "Owner diary");
+  const archived = await create("invite", "Archived diary");
+  assert.equal(
+    (
+      await request(collection + "/" + archived.id, {
+        cookie: owner,
+        method: "DELETE",
+      })
+    ).status,
+    204,
+  );
+
+  const errorOf = async (response: { json(): Promise<unknown> }) => {
+    const body = (await response.json()) as { error: string };
+    return body.error;
+  };
+
+  // Unlock failures: empty, malformed, nonexistent
+  assert.equal(
+    await errorOf(
+      await request(share + "/unlock", { method: "POST", data: { token: "" } }),
+    ),
+    "请输入邀请码。",
+  );
+  assert.equal(
+    await errorOf(
+      await request(share + "/unlock", {
+        method: "POST",
+        data: { token: "short" },
+      }),
+    ),
+    "邀请码格式不正确，请确认是否完整复制。",
+  );
+  assert.equal(
+    await errorOf(
+      await request(share + "/unlock", {
+        method: "POST",
+        data: { token: "A".repeat(32) },
+      }),
+    ),
+    "邀请码不存在或已被删除，请确认是否输入正确。",
+  );
+
+  // Scoped invite entry denial reasons
+  const scoped = await invite({ scope: "selected", diary_ids: [shared.id] });
+  const scopedCookie = await unlock(scoped.token);
+  assert.equal(
+    await errorOf(await read(archived.id, scopedCookie)),
+    "这篇日记不存在或已被主人移入回收站。",
+  );
+  assert.equal(
+    await errorOf(await read(ownerOnly.id, scopedCookie)),
+    "这篇日记目前仅主人可见，暂不对访客开放。",
+  );
+  assert.equal(
+    await errorOf(await read(other.id, scopedCookie)),
+    "此邀请未包含这篇日记的阅读权限。",
+  );
+
+  // Revoked invite
+  assert.equal(
+    (
+      await request("/diary-invites/" + scoped.id, {
+        cookie: owner,
+        method: "PATCH",
+        data: { revoked: true },
+      })
+    ).status,
+    204,
+  );
+  assert.equal(
+    await errorOf(
+      await request(share + "/unlock", {
+        method: "POST",
+        data: { token: scoped.token },
+      }),
+    ),
+    "此邀请已被主人吊销，无法继续访问。",
+  );
+  assert.equal(
+    await errorOf(await lists(scopedCookie)),
+    "此邀请已被主人吊销，无法继续访问。",
+  );
+
+  // Expired invite
+  const expiring = await invite({
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+  const expiringCookie = await unlock(expiring.token);
+  await db
+    .prepare("UPDATE diary_invites SET expires_at=? WHERE id=?")
+    .bind("2000-01-01T00:00:00.000Z", expiring.id)
+    .run();
+  assert.equal(
+    await errorOf(
+      await request(share + "/unlock", {
+        method: "POST",
+        data: { token: expiring.token },
+      }),
+    ),
+    "此邀请已过期，请联系主人延长有效期。",
+  );
+  assert.equal(
+    await errorOf(await read(shared.id, expiringCookie)),
+    "此邀请已过期，请联系主人延长有效期。",
+  );
+
+  // Exhausted invite
+  const limited = await invite({ max_views: 1 });
+  const limitedCookie = await unlock(limited.token);
+  assert.equal((await read(shared.id, limitedCookie)).status, 200);
+  assert.equal(
+    await errorOf(
+      await request(share + "/unlock", {
+        method: "POST",
+        data: { token: limited.token },
+      }),
+    ),
+    "此邀请的查看次数已用完，请联系主人增加次数或重新邀请。",
+  );
+  assert.equal(
+    await errorOf(await read(shared.id, limitedCookie)),
+    "此邀请的查看次数已用完，请联系主人增加次数或重新邀请。",
+  );
+
+  // Deleted invite with existing cookie
+  assert.equal(
+    (
+      await request("/diary-invites/" + limited.id, {
+        cookie: owner,
+        method: "DELETE",
+      })
+    ).status,
+    204,
+  );
+  assert.equal(
+    await errorOf(await read(shared.id, limitedCookie)),
+    "此邀请已被删除或已失效，请重新输入邀请码。",
+  );
+});

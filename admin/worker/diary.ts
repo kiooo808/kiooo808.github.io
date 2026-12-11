@@ -290,6 +290,22 @@ async function denied(
     .run();
 }
 
+function inviteDeniedReason(
+  invite: Pick<InviteRow, "revoked" | "expires_at" | "max_views" | "view_count">,
+  at: string,
+) {
+  switch (inviteStatus(invite, at)) {
+    case "revoked":
+      return "此邀请已被主人吊销，无法继续访问。";
+    case "expired":
+      return "此邀请已过期，请联系主人延长有效期。";
+    case "exhausted":
+      return "此邀请的查看次数已用完，请联系主人增加次数或重新邀请。";
+    default:
+      return null;
+  }
+}
+
 export async function diaryShare(request: Request, env: Env, url: URL) {
   const path = url.pathname.slice(shares.length + 1);
   const method = request.method;
@@ -306,9 +322,18 @@ export async function diaryShare(request: Request, env: Env, url: URL) {
       throw error;
     }
     const invite = await inviteByToken(env, token);
-    if (!invite || inviteStatus(invite, at) !== "active") {
+    if (!invite) {
+      await denied(request, env, at);
+      if (typeof token !== "string" || !token.trim())
+        throw new HttpError(403, "请输入邀请码。");
+      if (!tokenPattern.test(token))
+        throw new HttpError(403, "邀请码格式不正确，请确认是否完整复制。");
+      throw new HttpError(403, "邀请码不存在或已被删除，请确认是否输入正确。");
+    }
+    const reason = inviteDeniedReason(invite, at);
+    if (reason) {
       await denied(request, env, at, invite);
-      throw new HttpError(403, "邀请码无效、已吊销、已过期或次数已用完。");
+      throw new HttpError(403, reason);
     }
     const proof = b64(crypto.getRandomValues(new Uint8Array(24)));
     const maxAge = 7 * 86400;
@@ -375,7 +400,12 @@ export async function diaryShare(request: Request, env: Env, url: URL) {
   if (!invite) {
     if (isEntry || token)
       await denied(request, env, at, null, isEntry ? id : undefined);
-    throw new HttpError(isMedia ? 403 : 401, "请输入有效邀请码。");
+    throw new HttpError(
+      isMedia ? 403 : 401,
+      token
+        ? "此邀请已被删除或已失效，请重新输入邀请码。"
+        : "请输入有效邀请码。",
+    );
   }
 
   // A browser that spends the final view may still load that entry's attachments.
@@ -393,7 +423,10 @@ export async function diaryShare(request: Request, env: Env, url: URL) {
     )
       .bind(invite.id, id, at, receipt)
       .first<MediaRow>();
-    if (!media) throw new HttpError(403, "此邀请无权查看附件。");
+    if (!media) {
+      const reason = inviteDeniedReason(invite, at);
+      throw new HttpError(403, reason || "此邀请无权查看此附件，或附件不存在。");
+    }
     return serveMedia(env, media);
   }
 
@@ -451,7 +484,29 @@ export async function diaryShare(request: Request, env: Env, url: URL) {
     if (entries.results[0]) return sharedEntry(entries.results[0]);
   }
   await denied(request, env, at, invite, isEntry ? id : undefined);
-  throw new HttpError(403, "此邀请已失效、次数已用完或无权查看这篇日记。");
+  const latest =
+    (await env.DB.prepare(
+      "SELECT revoked,expires_at,max_views,view_count FROM diary_invites WHERE id=?",
+    )
+      .bind(invite.id)
+      .first<
+        Pick<InviteRow, "revoked" | "expires_at" | "max_views" | "view_count">
+      >()) || invite;
+  const reason = inviteDeniedReason(latest, at);
+  if (reason) throw new HttpError(403, reason);
+  if (isEntry) {
+    const target = await env.DB.prepare(
+      "SELECT visibility,archived FROM private_diaries WHERE id=?",
+    )
+      .bind(id)
+      .first<{ visibility: string; archived: number }>();
+    if (!target || target.archived)
+      throw new HttpError(403, "这篇日记不存在或已被主人移入回收站。");
+    if (target.visibility !== "invite")
+      throw new HttpError(403, "这篇日记目前仅主人可见，暂不对访客开放。");
+    throw new HttpError(403, "此邀请未包含这篇日记的阅读权限。");
+  }
+  throw new HttpError(403, "暂时无法验证邀请权限，请稍后重试。");
 }
 
 function sharedEntry(row: DiaryRow) {
