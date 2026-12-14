@@ -121,7 +121,11 @@ function collectInlineSegments(container: Node): InlineSegment[] {
         flushRuns();
         continue;
       }
-      if (tag === "img") {
+      if (
+        tag === "img" ||
+        el.classList.contains("katex") ||
+        el.classList.contains("katex-display")
+      ) {
         flushRuns();
         segments.push({
           kind: "image",
@@ -375,7 +379,11 @@ function collectSplitBlocksFromNodes(
     const element = node as HTMLElement;
     const tag = element.tagName;
     if (tag === "P") {
-      blocks.push(...splitInlineContainerToParagraphs(element, maxChars));
+      if (element.querySelector(".katex") && !element.querySelector("img")) {
+        blocks.push(element.outerHTML);
+      } else {
+        blocks.push(...splitInlineContainerToParagraphs(element, maxChars));
+      }
       continue;
     }
     if (tag === "UL" || tag === "OL") {

@@ -1895,3 +1895,24 @@ small {
   }
 }
 
+.katex {
+  font-size: 1.05em;
+}
+
+.katex-block,
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.katex-block {
+  margin: 1em 0;
+}
+
+.katex-block > .katex-display {
+  margin: 0;
+  padding: 0.15em 0;
+}
+

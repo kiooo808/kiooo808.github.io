@@ -12,7 +12,9 @@
   },
   "dependencies": {
     "@milkdown/crepe": "^7.17.3",
+    "@types/katex": "^0.16.8",
     "dompurify": "^3.3.0",
+    "katex": "^0.19.1",
     "marked": "^16.4.1",
     "modern-screenshot": "^4.7.0",
     "react": "^19.2.0",

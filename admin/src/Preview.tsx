@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
-import { marked } from "marked";
 import DOMPurify from "dompurify";
+import katexCssUrl from "katex/dist/katex.min.css?url";
 import { Content, selectedEntry } from "../shared/content";
+import {
+  parseMarkdownWithMathPlaceholders,
+  restoreMathPlaceholders,
+} from "./math";
 import { timeTheme, watchTimeTheme } from "./preview-theme";
 export function Preview({
   content,
@@ -57,23 +61,30 @@ export function Preview({
               : src)
         );
       };
-      let body =
+      const markdown =
         content.kind === "post"
-          ? await marked.parse(content.body, { breaks: true, gfm: true })
+          ? content.body
           : content.scope === "project"
-            ? await marked.parse(
-                (selectedEntry(content).cover
-                  ? `![](${selectedEntry(content).cover})\n\n`
-                  : "") + (selectedEntry(content).body || ""),
-                { breaks: true, gfm: true },
-              )
+            ? (selectedEntry(content).cover
+                ? `![](${selectedEntry(content).cover})\n\n`
+                : "") + (selectedEntry(content).body || "")
             : "";
-      const safe = DOMPurify.sanitize(body, {
+      const parsed = markdown
+        ? parseMarkdownWithMathPlaceholders(markdown, {
+            breaks: true,
+            gfm: true,
+          })
+        : { html: "", tokens: [], nonce: "" };
+      const safe = DOMPurify.sanitize(parsed.html, {
         FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "style"],
         FORBID_ATTR: ["style", "srcset"],
       });
       const template = document.createElement("template");
-      template.innerHTML = safe;
+      template.innerHTML = restoreMathPlaceholders(
+        safe,
+        parsed.tokens,
+        parsed.nonce,
+      );
       for (const img of template.content.querySelectorAll("img")) {
         const src = resolveUrl(img.getAttribute("src") || "");
         if (src.startsWith("/api/")) {
@@ -149,7 +160,21 @@ export function Preview({
             )
             .join("")
         : html;
-  const src = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data: https:; style-src 'unsafe-inline';"><style>*{box-sizing:border-box}body{margin:0;padding:32px;background:${bg};color:${fg};font:16px/1.9 system-ui,sans-serif;overflow-wrap:anywhere}h1{font-size:30px;line-height:1.45}h2{margin-top:32px;font-size:22px}h3{font-size:19px}img{max-width:100%;height:auto}pre{overflow:auto;padding:16px;border:1px solid ${line};border-radius:8px}table{border-collapse:collapse;max-width:100%;display:block;overflow:auto}td,th{border:1px solid ${line};padding:8px}a{color:inherit}article{padding:18px 22px;margin:12px 0;border:1px solid ${line};border-radius:16px}small{opacity:.8}blockquote{border-left:3px solid ${line};margin:0;padding-left:16px}</style><h1>${escape(content.title || "未命名文章")}</h1>${content.kind === "post" ? `<small>${escape(content.date)} · ${escape(content.description)}</small>` : ""}${cards}</html>`;
+  const previewOrigin =
+    typeof window !== "undefined" && /^https?:\/\//i.test(window.location.origin)
+      ? window.location.origin
+      : "";
+  const katexHref =
+    typeof window !== "undefined"
+      ? new URL(katexCssUrl, window.location.href).href
+      : katexCssUrl;
+  const csp = previewOrigin
+    ? `default-src 'none'; img-src blob: data: https:; style-src 'unsafe-inline' ${previewOrigin}; font-src ${previewOrigin} data:;`
+    : "default-src 'none'; img-src blob: data: https:; style-src 'unsafe-inline'; font-src data:;";
+  const katexLink = previewOrigin
+    ? `<link rel="stylesheet" href="${escape(katexHref)}">`
+    : "";
+  const src = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${csp}">${katexLink}<style>*{box-sizing:border-box}body{margin:0;padding:32px;background:${bg};color:${fg};font:16px/1.9 system-ui,sans-serif;overflow-wrap:anywhere}h1{font-size:30px;line-height:1.45}h2{margin-top:32px;font-size:22px}h3{font-size:19px}img{max-width:100%;height:auto}pre{overflow:auto;padding:16px;border:1px solid ${line};border-radius:8px}table{border-collapse:collapse;max-width:100%;display:block;overflow:auto}td,th{border:1px solid ${line};padding:8px}a{color:inherit}article{padding:18px 22px;margin:12px 0;border:1px solid ${line};border-radius:16px}small{opacity:.8}blockquote{border-left:3px solid ${line};margin:0;padding-left:16px}.katex{font-size:1.05em}.katex-block,.katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden}.katex-block{margin:1.1em 0}.katex-block>.katex-display{margin:0;padding:.15em 0}</style><h1>${escape(content.title || "未命名文章")}</h1>${content.kind === "post" ? `<small>${escape(content.date)} · ${escape(content.description)}</small>` : ""}${cards}</html>`;
   return (
     <div className="overlay">
       <section

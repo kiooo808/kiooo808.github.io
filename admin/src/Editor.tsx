@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Crepe, CrepeFeature } from "@milkdown/crepe";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
+import "katex/dist/katex.min.css";
 import { specialMarkup } from "../shared/content";
+import { KATEX_OPTIONS } from "./math";
 export function MarkdownEditor({
   value,
   onChange,
@@ -38,8 +40,11 @@ export function MarkdownEditor({
     const editor = new Crepe({
       root: root.current,
       defaultValue: valueRef.current,
-      features: { [CrepeFeature.AI]: false, [CrepeFeature.Latex]: false },
+      features: { [CrepeFeature.AI]: false, [CrepeFeature.Latex]: true },
       featureConfigs: {
+        [CrepeFeature.Latex]: {
+          katexOptions: KATEX_OPTIONS,
+        },
         [CrepeFeature.ImageBlock]: {
           onUpload: (file) => uploadRef.current(file),
           inlineOnUpload: (file) => uploadRef.current(file),

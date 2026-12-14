@@ -20,6 +20,7 @@ import { ManagePanel } from "./ManagePanel";
 import { Preview } from "./Preview";
 import { PrivateDiaryPanel } from "./PrivateDiaryPanel";
 import { DiaryReader, takeInviteFromAddress } from "./DiaryReader";
+import "katex/dist/katex.min.css";
 import "./style.css";
 // Compress still photos before sending them to the media API. Keep the original
 // whenever decoding fails, the browser lacks WebP support, or output is larger.
